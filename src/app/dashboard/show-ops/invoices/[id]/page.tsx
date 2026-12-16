@@ -18,7 +18,7 @@ import { hasShowOpsModule } from "@/lib/show-ops/config";
 import { loadInvoiceDelivery } from "@/lib/show-ops/invoice-delivery";
 import { invoiceIsLocked } from "@/lib/show-ops/invoice";
 import { loadHoldedConnection } from "@/lib/show-ops/holded-connection";
-import { holdedInvoiceUrl, holdedInvoiceView, holdedOfficeTag } from "@/lib/show-ops/holded";
+import { holdedInvoiceUrl, holdedInvoiceView, holdedOfficeTag, holdedOfficeTags } from "@/lib/show-ops/holded";
 import { holdedReadiness, type PartnerBilling } from "@/lib/show-ops/partner-billing";
 
 // Holded errors fixed on the partner (its Holded contact, NIF or invoicing details), not on the invoice.
@@ -79,9 +79,11 @@ export default async function InvoicePrintPage({
   const { data: bookings } = delivery
     ? { data: delivery.lines.filter((line) => line.booking_id).map((line) => ({ id: line.booking_id, show_date: line.show_date })) }
     : bookingIds.length
-    ? await ctx.supabase.from("show_bookings").select("id,show_date,no_show_proof_path").eq("business_id", ctx.business.id).in("id", bookingIds)
-    : { data: [] as { id: string; show_date: string; no_show_proof_path: string | null }[] };
+    ? await ctx.supabase.from("show_bookings").select("id,show_date,no_show_proof_path,island").eq("business_id", ctx.business.id).in("id", bookingIds)
+    : { data: [] as { id: string; show_date: string; no_show_proof_path: string | null; island: string | null }[] };
   const dateByBooking = new Map((bookings ?? []).map((b) => [b.id, b.show_date]));
+  // A company invoice (Viator, Get Your Guide, Tiqets) covers several islands: each line shows its booking's island.
+  const islandByBooking = new Map((bookings ?? []).map((b) => [b.id, (b as { island?: string | null }).island ?? null]));
   const proofByBooking = new Map<string, string>();
   if (delivery) {
     for (const photo of delivery.evidence.photos) {
@@ -345,7 +347,8 @@ export default async function InvoicePrintPage({
               {(lines ?? []).map((l) => {
                 const booking = Boolean(l.booking_id || l.booking_ref);
                 const showDate = (l.booking_id && dateByBooking.get(l.booking_id)) || null;
-                const concept = booking && inv.island ? `MHT ${inv.island}` : l.description || l.guest_name || "Line";
+                const lineIsland = inv.island || (l.booking_id ? islandByBooking.get(l.booking_id) : null);
+                const concept = booking && lineIsland ? `MHT ${lineIsland}` : l.description || l.guest_name || "Line";
                 const detail = booking
                   ? [l.guest_name || l.description, l.booking_ref, l.supplier_ticket_number].filter(Boolean).join(" ")
                   : null;
@@ -601,7 +604,11 @@ export default async function InvoicePrintPage({
             <p className="font-semibold text-slate-900">How this invoice reaches Holded</p>
             <p className="mt-1">
               Check the lines and prices, then press <span className="font-semibold">Issue and send to Holded</span>. It goes to Holded as a
-              draft on {inv.supplier_name}&apos;s contact with the same lines, IGIC and #{holdedOfficeTag({ island: inv.island, name: inv.supplier_name }) ?? "office"} tag.
+              draft on {inv.supplier_name}&apos;s contact with the same lines, IGIC and {(() => {
+                const one = holdedOfficeTag({ island: inv.island, name: inv.supplier_name });
+                const tags = one ? [one] : holdedOfficeTags([...islandByBooking.values()]);
+                return tags.length ? `${tags.map((t) => `#${t}`).join(" ")} tag${tags.length > 1 ? "s" : ""}` : "#office tag";
+              })()}.
               Approving it in Holded gives the legal number and sends it to Verifactu; Sync brings the number and payment back here.
             </p>
           </div>
