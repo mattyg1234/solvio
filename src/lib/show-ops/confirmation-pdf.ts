@@ -49,12 +49,34 @@ export type GuestConfirmationInput = {
   /** Booking total; with it the confirmation prints Total / Paid / To pay on the night. */
   totalCost?: number | null;
   balanceRemaining?: number | null;
+  /**
+   * Deposit the partner took from the guest at sale (30% etc). Counted as paid on the
+   * guest's confirmation even before anyone records it in the Hub's payments.
+   */
+  depositAmount?: number | null;
   currency: ShowOpsCurrency;
   /** Public ticket page — printed as a QR for the door scan. */
   ticketUrl?: string | null;
   /** Printed small under the details so a reprint is never mistaken for the original. */
   printedAt?: Date;
 };
+
+/**
+ * What the guest has paid and still owes, as shown to the guest. The partner took the
+ * deposit at sale, so it always counts as paid, whether or not the Hub has a payment
+ * for it yet; anything recorded beyond the deposit counts too (never both).
+ */
+export function guestPaidAndBalance(
+  total: number,
+  balanceRemaining: number | null | undefined,
+  depositAmount: number | null | undefined,
+): { paid: number; balance: number } {
+  const t = Math.max(0, Number(total) || 0);
+  const recorded = Math.max(0, t - Math.max(0, Number(balanceRemaining ?? 0)));
+  const deposit = Math.max(0, Number(depositAmount ?? 0) || 0);
+  const paid = Math.min(t, Math.max(recorded, deposit));
+  return { paid: Math.round(paid * 100) / 100, balance: Math.round((t - paid) * 100) / 100 };
+}
 
 // The band Ruth left blank, in PDF points (origin bottom-left, A4 595 x 842).
 // Header rule sits at y≈683; "IT'S ALL ABOUT TIMING" starts at y≈535.
@@ -110,16 +132,15 @@ export function confirmationRows(input: GuestConfirmationInput): Array<[string, 
   // Ruth (23 Sept): the confirmation shows what the guest paid and what is still pending.
   // Partner-billed (invoice) bookings never show money to the guest.
   if (input.billingMode === "deposit") {
-    const balance = Math.max(0, Number(input.balanceRemaining ?? 0));
     const total = input.totalCost == null ? null : Number(input.totalCost);
     const money = (n: number) => formatShowOpsMoney(n, input.currency);
     if (total != null && Number.isFinite(total)) {
-      const paid = Math.max(0, total - balance);
+      const { paid, balance } = guestPaidAndBalance(total, input.balanceRemaining, input.depositAmount);
       rows.push(["Total", money(total)]);
       rows.push(["Paid", money(paid)]);
       rows.push(["To pay on the night", balance > 0 ? money(balance) : "Nothing — paid in full"]);
-    } else if (balance > 0) {
-      rows.push(["To pay on the night", money(balance)]);
+    } else if (Math.max(0, Number(input.balanceRemaining ?? 0)) > 0) {
+      rows.push(["To pay on the night", money(Math.max(0, Number(input.balanceRemaining ?? 0)))]);
     }
   }
   return rows;

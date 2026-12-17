@@ -3185,7 +3185,6 @@ export async function addBookingPaymentAction(
   if (method === "direct") formData.set("method", "transfer");
   try {
     await recordPaymentAction(formData);
-    return { ok: true, message: "Payment added." };
   } catch (error) {
     unstable_rethrow(error);
     const raw = error instanceof Error ? error.message : "";
@@ -3196,6 +3195,34 @@ export async function addBookingPaymentAction(
         : raw || "Could not add the payment.";
     return { ok: false, message };
   }
+
+  // The guest's email showed the balance as it was when it went out. With the tick on
+  // (default), send them the booking again so Paid / To pay on the night match the Hub.
+  if (String(formData.get("send_update") ?? "") !== "1") return { ok: true, message: "Payment added." };
+  const ctx = await requireShowOpsAction("office", "bookings");
+  const bookingId = String(formData.get("booking_id") ?? "").trim();
+  const { data: fresh } = await ctx.supabase
+    .from("show_bookings")
+    .select(TICKET_FIELDS)
+    .eq("id", bookingId)
+    .eq("business_id", ctx.business.id)
+    .maybeSingle();
+  if (
+    !fresh ||
+    fresh.cancelled_at ||
+    (!fresh.guest_email && !fresh.guest_mobile) ||
+    String(fresh.show_date ?? "") < canaryToday()
+  ) {
+    return { ok: true, message: "Payment added." };
+  }
+  after(async () => {
+    try {
+      await sendGuestTicket(guestTicketFromBooking(ctx, fresh as GuestTicketRow, { amended: true }));
+    } catch (err) {
+      console.error("[guest-ticket] payment resend failed for", fresh.booking_ref, err instanceof Error ? err.message : err);
+    }
+  });
+  return { ok: true, message: "Payment added · updated booking sent to the guest." };
 }
 
 export async function sendShowOpsPaymentLinkAction(formData: FormData): Promise<void> {
