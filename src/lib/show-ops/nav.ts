@@ -46,7 +46,7 @@ export const SHOW_OPS_NAV_SECTIONS: ShowOpsNavSection[] = [
     items: [
       { href: "/dashboard/show-ops/chat", label: "Chat", key: "chat" },
       { href: "/dashboard/show-ops/inbox", label: "Customer inbox", key: "inbox" },
-      { href: "/dashboard/show-ops/demo", label: "Demo", key: "demo" },
+      { href: "/dashboard/show-ops/demo", label: "Staff demo", key: "demo" },
     ],
   },
   {

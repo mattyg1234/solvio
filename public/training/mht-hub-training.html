@@ -422,7 +422,7 @@ function refresh(){
 }
 
 /* ---------- screens ---------- */
-const NAV=[["OVERVIEW"],["Dashboard","dash"],["Show calendar"],["Outlook"],["OPERATIONS"],["Shows"],["Bookings","bookings"],["Email bookings"],["Door","door"],["Night lists","lists"],["Invoicing"],["Partners"],["Hotels"],["Bus board","buses"],["TEAM"],["Chat"],["Customer inbox"],["Demo","demo"]];
+const NAV=[["OVERVIEW"],["Dashboard","dash"],["Show calendar"],["Outlook"],["OPERATIONS"],["Shows"],["Bookings","bookings"],["Email bookings"],["Door","door"],["Night lists","lists"],["Invoicing"],["Partners"],["Hotels"],["Bus board","buses"],["TEAM"],["Chat"],["Customer inbox"],["Staff demo","demo"]];
 function shell(active,inner){
   return "<aside class='m-side'><div class='m-logo'><i>MHT</i><b>The MHT Hub</b></div>"+
     NAV.map(n=>n.length===1&&n[0]===n[0].toUpperCase()&&n[0].length>3&&!/[a-z]/.test(n[0])?"<div class='m-sec'>"+n[0]+"</div>":"<div class='m-nav"+(n[1]===active?" on":"")+"' id='nav-"+(n[1]||n[0].replace(/\W/g,""))+"'>"+n[0]+"</div>").join("")+
@@ -620,8 +620,8 @@ function runSheet(){
    .map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td><td>"+r[2]+"</td><td>"+r[3]+"</td><td>"+r[4]+"</td><td>"+r[5]+"</td><td>"+inp("mv_"+r[7],"Move to…","mv-"+r[7],1)+"</td></tr>").join("")+"</tbody></table></div>");
 }
 function demoPage(){
-  return shell("demo","<div class='m-head'><div><div class='m-eyebrow'>Team</div><div class='m-title'>Demo</div><div style='font-size:11.5px;color:#334155;font-weight:600'>Watch each lesson play, or step through it at your own pace. Everything shown is example data.</div></div><span class='m-btn ghost' id='dmFull'>Open full screen</span></div>"+
-   "<div class='dm-player'><div class='dm-tabs' id='dmTabs'><span class='on'><i>1</i>Create a booking</span><span><i>2</i>Amend a booking</span><span><i>3</i>Door scanner</span><span><i>4</i>Night lists</span><span><i>5</i>Tonight's bus board</span><span><i>6</i>Using the Demo tab</span></div>"+
+  return shell("demo","<div class='m-head'><div><div class='m-eyebrow'>Team</div><div class='m-title'>Staff demo</div><div style='font-size:11.5px;color:#334155;font-weight:600'>Watch each lesson play, or step through it at your own pace. Everything shown is example data.</div></div><span class='m-btn ghost' id='dmFull'>Open full screen</span></div>"+
+   "<div class='dm-player'><div class='dm-tabs' id='dmTabs'><span class='on'><i>1</i>Create a booking</span><span><i>2</i>Amend a booking</span><span><i>3</i>Door scanner</span><span><i>4</i>Night lists</span><span><i>5</i>Tonight's bus board</span><span><i>6</i>Using the Staff demo tab</span></div>"+
    "<div class='dm-screen' id='dmScreen'><span data-bind='dmScreen'></span></div>"+
    "<div class='dm-cap'><span><b data-bind='dmCount'></b><br><span data-bind='dmCap'></span></span><span class='c' id='dmCtl'><span>⟲ Restart</span><span>◀</span><span class='p' id='dmPlay'><span data-bind='dmPlay'></span></span><span>▶▶</span><span>1×</span></span></div>"+
    "<div class='dm-steps' id='dmSteps'><div class='on'>1. Start on the Dashboard and press “+ New booking”…</div><div>2. Pick the island…</div><div>3. Pick the night…</div><div>4. Choose the show…</div></div></div>");
@@ -774,12 +774,12 @@ const L=[
   {at:"#nav-buses",act:"click",t:"Back on the Bus board…",run(){app.innerHTML=busPage();}},
   {at:"#bReset",act:"look",t:"…“Reset to permanent bus table” throws away this night's order and times. It asks you first."}
  ]},
-{id:"demo",title:"Using the Demo tab",mins:"About 1 minute",
+{id:"demo",title:"Using the Staff demo tab",mins:"About 1 minute",
  sub:"Where to find these lessons in the Hub and how to use the player.",
  know:["<b>Everything is example data.</b> Watching a lesson never changes a real booking or messages a guest.","<b>You see the lessons for your job.</b> Someone who only does the door sees the door lessons; the office sees bus board too.","<b>Keyboard:</b> Space plays or pauses, the arrow keys go back or forward one step."],
  start(){S=freshState({dm:false});app.innerHTML=dashboard();},
  steps:[
-  {at:"#nav-demo",act:"click",t:"Open “Demo” under TEAM in the menu on the left.",run(){app.innerHTML=demoPage();}},
+  {at:"#nav-demo",act:"click",t:"Open “Staff demo” under TEAM in the menu on the left.",run(){app.innerHTML=demoPage();}},
   {at:"#dmTabs",act:"look",t:"Each lesson has a tab. You only see the lessons for the pages you use."},
   {at:"#dmPlay",act:"click",t:"Press Play. The pink ring and the pointer show where to click, and the caption says what to do.",run(){S.dm=true;}},
   {at:"#dmCtl",act:"look",t:"Pause any time. ◀ and ▶▶ go back or forward one step, ⟲ starts again, and 1× changes the speed."},
