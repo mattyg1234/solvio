@@ -75,3 +75,19 @@ test("the booking prints onto Ruth's template as a single A4 page with the QR em
   const noQr = await buildGuestConfirmationPdf(template, { ...sample, ticketUrl: null });
   assert.ok(noQr.byteLength < out.byteLength, "without a ticket link there is no QR image");
 });
+
+test("partner deposit counts as paid on the guest confirmation (MHT-1045)", async () => {
+  const { guestPaidAndBalance, confirmationRows } = await import("./confirmation-pdf");
+  // Booked, nothing recorded yet: partner took the €86 deposit.
+  assert.deepEqual(guestPaidAndBalance(285, 285, 86), { paid: 86, balance: 199 });
+  // Deposit also recorded in the Hub: never counted twice.
+  assert.deepEqual(guestPaidAndBalance(285, 199, 86), { paid: 86, balance: 199 });
+  // More paid than the deposit.
+  assert.deepEqual(guestPaidAndBalance(285, 0, 86), { paid: 285, balance: 0 });
+  // Direct / reception (no deposit) unchanged.
+  assert.deepEqual(guestPaidAndBalance(100, 60, 0), { paid: 40, balance: 60 });
+  const rows = confirmationRows({ ...sample, billingMode: "deposit", totalCost: 285, balanceRemaining: 285, depositAmount: 86 });
+  const byLabel = Object.fromEntries(rows);
+  assert.match(byLabel["Paid"], /86/);
+  assert.match(byLabel["To pay on the night"], /199/);
+});

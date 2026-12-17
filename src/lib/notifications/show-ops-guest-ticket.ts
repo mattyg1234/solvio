@@ -8,7 +8,7 @@ import type { NotificationSendResult } from "@/lib/notifications/booking-emails"
 import { sendBookingSms } from "@/lib/notifications/booking-sms";
 import { isTwilioWhatsAppConfigured, sendBookingWhatsApp } from "@/lib/notifications/booking-whatsapp";
 import { formatShowOpsMoney, showOpsDayName } from "@/lib/show-ops/calc";
-import { buildGuestConfirmationPdf, confirmationAvailableFor, loadConfirmationTemplate } from "@/lib/show-ops/confirmation-pdf";
+import { buildGuestConfirmationPdf, confirmationAvailableFor, guestPaidAndBalance, loadConfirmationTemplate } from "@/lib/show-ops/confirmation-pdf";
 import { renderMhtConfirmationEmail } from "@/lib/notifications/mht-confirmation-email";
 import { firstName, normalisePhone } from "@/lib/show-ops/inbox/logic";
 import { templateVariables } from "@/lib/show-ops/inbox/templates";
@@ -69,8 +69,7 @@ function moneyRows(input: GuestTicketInput): Array<[string, string]> {
   if (input.billingMode !== "deposit" || input.totalCost == null) return [];
   const money = (n: number) => formatShowOpsMoney(n, input.currency);
   const total = Number(input.totalCost);
-  const balance = Math.max(0, Number(input.balanceRemaining ?? 0));
-  const paid = Math.max(0, total - balance);
+  const { paid, balance } = guestPaidAndBalance(total, input.balanceRemaining, input.depositAmount);
   return [
     ["Total", money(total)],
     ["Paid", money(paid)],
@@ -100,6 +99,7 @@ async function confirmationAttachment(input: GuestTicketInput): Promise<{ filena
       billingMode: input.billingMode,
       totalCost: input.totalCost,
       balanceRemaining: input.balanceRemaining,
+      depositAmount: input.depositAmount,
       currency: input.currency,
       ticketUrl: input.ticketUrl,
     });
@@ -156,7 +156,7 @@ function pickupLine(input: GuestTicketInput): string {
 function moneyLine(input: GuestTicketInput): string | null {
   if (input.billingMode !== "deposit" || input.totalCost == null) return null;
   const money = (n: number) => formatShowOpsMoney(n, input.currency);
-  const balance = Number(input.balanceRemaining ?? 0);
+  const { balance } = guestPaidAndBalance(Number(input.totalCost), input.balanceRemaining, input.depositAmount);
   if (balance > 0) return `Total ${money(Number(input.totalCost))} · balance to pay ${money(balance)}.`;
   return `Total ${money(Number(input.totalCost))} · paid in full.`;
 }
@@ -296,6 +296,7 @@ export function buildGuestTicketEmail(input: GuestTicketInput, hasAttachment: bo
         billingMode: input.billingMode,
         totalCost: input.totalCost,
         balanceRemaining: input.balanceRemaining,
+      depositAmount: input.depositAmount,
         currency: input.currency,
         ticketUrl: input.ticketUrl,
       },
