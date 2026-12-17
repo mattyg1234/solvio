@@ -35,7 +35,7 @@ export default async function ShowOpsDemoPage() {
       />
       <iframe
         src="/training/mht-hub-training.html"
-        title="MHT Hub staff training"
+        title="MHT Shows Hub staff training"
         className="block h-[calc(100vh-11rem)] min-h-[720px] w-full rounded-2xl bg-white ring-1 ring-slate-200"
       />
     </div>
