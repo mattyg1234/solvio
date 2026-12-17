@@ -427,7 +427,7 @@ test("invoice nett follows the bus supplement through the partner percentage", (
   assert.equal(money.nett_total, 100.3); // 85% of 118
 });
 
-test("partner commission round-up is gone: a partner still ticked no longer changes new prices", () => {
+test("partner commission round-up: a ticked partner's commission per ticket rounds up to the whole euro", () => {
   const money = computeBookingMoney({
     adults: 2,
     children: 0,
@@ -435,10 +435,19 @@ test("partner commission round-up is gone: a partner still ticked no longer chan
     product: CANARIES_SHOW,
     supplier: { billing_mode: "invoice", deposit_percent: 0, invoice_nett_percent: 70, round_up: true },
   });
+  // 49 at 70% nett = 34.30, so 14.70 commission → 15.00, nett 34.00 a ticket.
   assert.equal(money.total_cost, 98);
-  assert.equal(money.nett_total, 68.6);
-  assert.equal(money.pricing_snapshot.round_up, undefined);
-  // The helper itself still works for bookings priced with it before.
+  assert.equal(money.nett_total, 68);
+  assert.equal(money.pricing_snapshot.round_up, true);
+  const plain = computeBookingMoney({
+    adults: 2,
+    children: 0,
+    infants: 0,
+    product: CANARIES_SHOW,
+    supplier: { billing_mode: "invoice", deposit_percent: 0, invoice_nett_percent: 70, round_up: false },
+  });
+  assert.equal(plain.nett_total, 68.6);
+  assert.equal(plain.pricing_snapshot.round_up, undefined);
   assert.equal(unitNettRoundedUp(36.63, 70, true), 25.63);
   assert.equal(unitNettRoundedUp(49, 70, false), 34.3);
 });

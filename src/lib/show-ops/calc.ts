@@ -145,9 +145,9 @@ export function computeBookingMoney(input: {
   const mode = input.billingMode ?? input.supplier?.billing_mode ?? "deposit";
   const depositPct = frozen ? num(frozen.deposit_percent, 30) : num(input.supplier?.deposit_percent, 30);
   const nettPct = frozen ? num(frozen.invoice_nett_percent, 100) : num(input.supplier?.invoice_nett_percent, 100);
-  // The partner commission round-up was removed (2 Nov 2026: it was meant for the
-  // deposit). Only a booking already priced with it keeps it, through its snapshot.
-  const roundUp = frozen ? Boolean(frozen.round_up) : false;
+  // Partner "round up commission" tick (back 17 Dec 2026 for invoice partners such
+  // as the jet ski centre). A booking already priced keeps what its snapshot says.
+  const roundUp = frozen ? Boolean(frozen.round_up) : Boolean(input.supplier?.round_up);
   const depositRoundUp = input.roundUpDeposit ?? Boolean(frozen?.deposit_round_up);
 
   const adultNettUnit = frozen ? round2(num(frozen.adult_nett_unit)) : unitNettRoundedUp(adultPrice, nettPct, roundUp);

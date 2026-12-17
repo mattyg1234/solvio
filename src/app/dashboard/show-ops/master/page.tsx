@@ -385,7 +385,7 @@ export default async function MasterDataPage({
             key={(suppliers ?? [])
               .map(
                 (s) =>
-                  `${s.id}:${s.billing_mode}:${s.deposit_percent}:${s.invoice_nett_percent}:${s.active}:${s.island}`,
+                  `${s.id}:${s.billing_mode}:${s.deposit_percent}:${s.invoice_nett_percent}:${s.round_up}:${s.active}:${s.island}`,
               )
               .join("|")}
             tab="partners"

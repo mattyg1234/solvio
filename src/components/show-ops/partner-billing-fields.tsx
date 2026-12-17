@@ -5,10 +5,10 @@ import { useState, type ReactNode } from "react";
 /** Inactive inputs stay mounted so saving another field preserves the other method's agreed rate. */
 export function PartnerBillingFields({
   prefix = "", billingMode = "deposit", depositPercent = 30, invoiceNettPercent = 100,
-  canChoose = false, invoiceRate,
+  canChoose = false, roundUp = false, invoiceRate,
 }: {
   prefix?: string; billingMode?: string; depositPercent?: number; invoiceNettPercent?: number;
-  canChoose?: boolean; invoiceRate?: ReactNode;
+  canChoose?: boolean; roundUp?: boolean; invoiceRate?: ReactNode;
 }) {
   const [mode, setMode] = useState(billingMode);
   const [choice, setChoice] = useState(canChoose);
@@ -47,6 +47,13 @@ export function PartnerBillingFields({
             : "Enter the agreed percentage of the ticket price to invoice to this partner."}
           {" "}A deposit percentage does not set this rate automatically.
         </p>
+        <label className="flex items-start gap-2 text-xs text-slate-700">
+          <input type="checkbox" name={`${prefix}round_up`} value="1" defaultChecked={roundUp} className="mt-0.5" />
+          <span>
+            Round up commission
+            <span className="block text-slate-500">The partner&apos;s commission per ticket rounds up to the next whole euro (e.g. 14.70 becomes 15.00), so the invoice nett drops by the same cents. New bookings only.</span>
+          </span>
+        </label>
         {invoiceRate}
       </div>
     </div>

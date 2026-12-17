@@ -48,6 +48,7 @@ export type MasterSupplierRow = {
   payment_terms_days?: number | null;
   is_person?: boolean | null;
   can_choose_billing_mode?: boolean | null;
+  round_up?: boolean | null;
   holded_contact_id?: string | null;
   active: boolean | null;
 };
@@ -523,7 +524,7 @@ export function MasterSuppliersForm({
               </label>
               <PartnerBillingFields
                 prefix={prefix} billingMode={s.billing_mode} depositPercent={s.deposit_percent}
-                invoiceNettPercent={s.invoice_nett_percent} canChoose={Boolean(s.can_choose_billing_mode)}
+                invoiceNettPercent={s.invoice_nett_percent} canChoose={Boolean(s.can_choose_billing_mode)} roundUp={Boolean(s.round_up)}
                 invoiceRate={
               <label className="text-xs font-medium text-slate-600">
                 Invoice rate
