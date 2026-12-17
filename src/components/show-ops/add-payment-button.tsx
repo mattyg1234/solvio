@@ -31,6 +31,7 @@ export function AddPaymentButton({
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"cash" | "card" | "direct" | "">("");
   const [error, setError] = useState("");
+  const [sendUpdate, setSendUpdate] = useState(true);
   const [pending, startTransition] = useTransition();
   const symbol = showOpsCurrencySymbol(currency);
   const code = currency.toUpperCase();
@@ -38,6 +39,7 @@ export function AddPaymentButton({
   function open() {
     setAmount(outstanding > 0 ? outstanding.toFixed(2) : "");
     setMethod("");
+    setSendUpdate(true);
     setError("");
     dialogRef.current?.showModal();
   }
@@ -88,6 +90,7 @@ export function AddPaymentButton({
             fd.set("booking_id", bookingId);
             fd.set("amount", value.toFixed(2));
             fd.set("method", method);
+            if (sendUpdate) fd.set("send_update", "1");
             startTransition(async () => {
               const res = await addBookingPaymentAction(fd);
               if (!res.ok) {
@@ -152,6 +155,15 @@ export function AddPaymentButton({
               ))}
             </div>
           </fieldset>
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={sendUpdate}
+              onChange={(e) => setSendUpdate(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600"
+            />
+            <span>Send the guest the updated booking (new Paid / To pay amounts)</span>
+          </label>
           {error ? (
             <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
               {error}
