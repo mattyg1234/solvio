@@ -29,8 +29,8 @@ export default async function ShowOpsDemoPage() {
     <div className="space-y-4">
       <ShowOpsPageHeader
         eyebrow="Team"
-        title="Staff demo"
-        subtitle="Watch each lesson play, or step through it at your own pace. Everything shown is example data."
+        title="Staff training"
+        subtitle="Pick a topic, then click a lesson to watch it. Everything shown is example data."
         actions={
           <a
             href={lessonsHref}
