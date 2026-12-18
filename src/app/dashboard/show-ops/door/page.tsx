@@ -6,8 +6,9 @@ import { DateIslandFilter } from "@/components/show-ops/date-island-filter";
 import { DoorAutoRefresh } from "@/components/show-ops/door-auto-refresh";
 import { ListFlagButton } from "@/components/show-ops/list-flag-button";
 import { LocalTime } from "@/components/show-ops/local-time";
+import { NightMoniesPrompt } from "@/components/show-ops/night-monies-prompt";
 import { NoShowDecisionForm, TicketPhotoControl } from "@/components/show-ops/no-show-decision";
-import { ShowOpsPageHeader } from "@/components/show-ops/show-ops-page-header";
+import { SHOW_OPS_GHOST_BTN, ShowOpsPageHeader } from "@/components/show-ops/show-ops-page-header";
 import { DoorTicketScanner } from "@/components/show-ops/ticket-scanner";
 import { requireShowOpsPage } from "@/lib/show-ops/access";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/lib/show-ops/calc";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
 import { isoDateInTimeZone } from "@/lib/show-ops/digest";
+import { nightMoniesHref } from "@/lib/show-ops/night-monies";
 
 type DoorRow = {
   island: string | null;
@@ -81,9 +83,11 @@ export default async function ShowOpsDoorPage({
     .is("cancelled_at", null);
   if (island) query = query.eq("island", island);
 
-  const [{ data: bookingRows, error: bookingsError }, { data: savedShows }] = await Promise.all([
+  const [{ data: bookingRows, error: bookingsError }, { data: savedShows }, { data: moniesRows }] = await Promise.all([
     query.order("id").range(0, 1999),
     ctx.supabase.from("show_products").select("name").eq("business_id", ctx.business.id).eq("active", true).order("name"),
+    // End of Night Monies Sheet status per island; a missing table just means no prompt state.
+    ctx.supabase.from("show_night_monies").select("island,status").eq("business_id", ctx.business.id).eq("show_date", date),
   ]);
   // A failed read must look like a failure at the door, never like "everyone is in".
   const loadError = bookingsError ? bookingsError.message : (bookingRows ?? []).length >= 2000 ? "This night has more than 2,000 bookings; the list is cut off. Filter by island or show." : null;
@@ -113,6 +117,13 @@ export default async function ShowOpsDoorPage({
     .filter((b) => b.arrived_at)
     .sort((a, b) => String(b.arrived_at).localeCompare(String(a.arrived_at)));
   const absent = bookings.filter((b) => b.no_show && !b.arrived_at);
+  // Monies sheet: one per island. Prompt once nobody is left waiting and that island's sheet is not completed.
+  const moniesStatus = new Map(((moniesRows ?? []) as Array<{ island: string; status: string }>).map((r) => [r.island, r.status]));
+  const nightIslands = island ? [island] : [...new Set(bookings.map((b) => b.island).filter((v): v is string => Boolean(v)))];
+  const moniesOpen = nightIslands.filter((name) => moniesStatus.get(name) !== "completed");
+  const moniesTarget = island || (moniesOpen.length === 1 ? moniesOpen[0] : "");
+  const moniesHref = moniesTarget ? nightMoniesHref(date, moniesTarget) : `/dashboard/show-ops/door/monies?date=${encodeURIComponent(date)}`;
+  const showMoniesPrompt = !loadError && !showFilter && bookings.length > 0 && waiting.length === 0 && moniesOpen.length > 0;
   const waitingPax = waiting.reduce((n, b) => n + b.adults + b.children + b.infants, 0);
   const inPax = inNow.reduce((n, b) => n + (b.arrived_pax ?? b.adults + b.children + b.infants), 0);
 
@@ -122,8 +133,23 @@ export default async function ShowOpsDoorPage({
         eyebrow="Door staff"
         title="Door"
         subtitle={`${day ? `${day} · ` : ""}${date} · live arrivals: scan the guest QR or tap them in and they move to Arrived with the time. Printed office, bus and dietary sheets live under Night lists.`}
-        actions={<DoorAutoRefresh />}
+        actions={
+          <span className="flex flex-wrap items-center gap-2">
+            <Link href={moniesHref} className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}>
+              Monies sheet{island && moniesStatus.get(island) === "completed" ? " ✓" : ""}
+            </Link>
+            <DoorAutoRefresh />
+          </span>
+        }
       />
+
+      {showMoniesPrompt ? (
+        <NightMoniesPrompt
+          href={moniesHref}
+          nightKey={`${date}:${island || "all"}`}
+          started={moniesOpen.some((name) => moniesStatus.get(name) === "draft")}
+        />
+      ) : null}
 
       <DoorTicketScanner date={date} island={island} />
 
