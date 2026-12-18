@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import {
+  GraduationCap,
   BarChart3,
   Martini,
   Building2,
@@ -69,6 +70,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   inbox: MessagesSquare,
   sheets: Sheet,
   "my-inbox": Inbox,
+  demo: GraduationCap,
 };
 
 function initials(userName: string, org: string): string {

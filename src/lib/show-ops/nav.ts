@@ -46,6 +46,7 @@ export const SHOW_OPS_NAV_SECTIONS: ShowOpsNavSection[] = [
     items: [
       { href: "/dashboard/show-ops/chat", label: "Chat", key: "chat" },
       { href: "/dashboard/show-ops/inbox", label: "Customer inbox", key: "inbox" },
+      { href: "/dashboard/show-ops/demo", label: "Staff training", key: "demo" },
     ],
   },
   {
@@ -241,11 +242,11 @@ export function canSeeShowOpsPage(
 /**
  * Team tools every staff member gets without a page grant (chat, the customer inbox
  * — which shows each person only their own chats unless they see the whole inbox —
- * sheets, their own inbox).
+ * sheets, their own inbox, the Demo training lessons).
  * They sit outside SHOW_OPS_PAGE_KEYS on purpose, so the database permission check
  * (private.show_ops_has_action) and saved allow-lists are untouched.
  */
-export const SHOW_OPS_TEAM_KEYS = ["chat", "inbox", "sheets", "my-inbox"] as const;
+export const SHOW_OPS_TEAM_KEYS = ["chat", "inbox", "sheets", "my-inbox", "demo"] as const;
 
 /** Nav items only the account owner (Director) sees. The page checks this again server-side. */
 export const SHOW_OPS_OWNER_ONLY_KEYS = ["tipsi"] as const;

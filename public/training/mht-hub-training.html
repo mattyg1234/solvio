@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<title>MHT Shows Hub Training</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Luckiest+Guy&display=swap">
+<style>
+/* Layout: a training "player". Lesson tabs on top, a scaled copy of the Hub in the middle, the caption and controls under it, written steps below. */
+:root{
+  --bg:#fbf6fb; --panel:#ffffff; --ink:#1d0a24; --muted:#5b4763; --line:#ead9ec;
+  --accent:#d61fc0; --accent-ink:#ffffff; --glow:#fffb00; --soft:#fbe3f8;
+  --display:"Luckiest Guy","Arial Black",system-ui,sans-serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#150818; --panel:#21102a; --ink:#f8eefa; --muted:#cbb5d2; --line:#3c2347;
+  --accent:#ff5cf0; --accent-ink:#1d0a24; --soft:#3a1740; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#150818; --panel:#21102a; --ink:#f8eefa; --muted:#cbb5d2; --line:#3c2347;
+  --accent:#ff5cf0; --accent-ink:#1d0a24; --soft:#3a1740; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.brand{display:flex;flex-direction:column;gap:2px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(28px,5vw,44px);line-height:1;margin:0;letter-spacing:.02em;color:var(--accent);text-shadow:0 2px 0 var(--glow);text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.safe{font-size:13px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;max-width:340px}
+.safe b{color:var(--ink)}
+nav.lessons{display:flex;flex-wrap:wrap;gap:8px}
+.ltab{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 16px 8px 8px;font:600 14px var(--body);cursor:pointer}
+.ltab .n{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--accent);font-weight:800;font-size:13px}
+.ltab[aria-current="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.ltab[aria-current="true"] .n{background:var(--accent-ink);color:var(--accent)}
+.ltab:disabled{opacity:.55;cursor:default}
+.ltab small{font-weight:500;opacity:.8}
+.cats{display:flex;flex-direction:column;gap:22px}
+.cat h2{margin:0 0 2px;font-size:20px}
+.cat p{margin:0 0 10px;color:var(--muted);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.lcard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;min-height:150px}
+.lcard:hover{border-color:var(--accent);box-shadow:0 6px 18px #d61fc022}
+.lcard b{font-size:17px}
+.lcard span{color:var(--muted);font-size:14px;flex:1}
+.lcard small{display:flex;justify-content:space-between;font-weight:700;font-size:13px;color:var(--accent)}
+.crumb{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.crumb b{color:var(--ink)}
+.lcard:focus-visible,.ltab:focus-visible,.btn:focus-visible,.steps button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+.player{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.stage-wrap{position:relative;width:100%;overflow:hidden;background:#2a0d33}
+.stage{position:absolute;left:0;top:0;width:1100px;height:680px;transform-origin:0 0;font-family:var(--body)}
+.caption{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:14px 18px;border-top:1px solid var(--line)}
+.cap-count{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.cap-text{font-size:17px;font-weight:600;line-height:1.4;margin-top:2px;min-height:48px}
+.cap-tip{font-size:14px;color:var(--muted);margin-top:4px}
+.cap-tip:empty{display:none}
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 14px;font:700 14px var(--body);cursor:pointer;min-width:44px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;min-width:96px}
+.bar{height:5px;background:var(--soft)}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+@media (max-width:700px){.caption{grid-template-columns:1fr}.controls{justify-content:flex-start}.cap-text{font-size:15px}}
+section.written{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:18px;align-items:start}
+@media (max-width:860px){section.written{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.card h2{font-size:18px;margin:0 0 4px}
+.card p.sub{margin:0 0 12px;color:var(--muted);font-size:14px}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:2px}
+ol.steps li{counter-increment:s}
+ol.steps button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:30px 1fr;gap:8px;width:100%;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14.5px;line-height:1.45}
+ol.steps button::before{content:counter(s);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft);color:var(--accent);font-weight:800;font-size:12px}
+ol.steps button:hover{background:var(--soft)}
+ol.steps li.on button{background:var(--soft);font-weight:600}
+ol.steps .tip{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.side h3{margin:0 0 8px;font-size:15px}
+.side ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
+.side ul b{color:var(--ink)}
+.side + .side{margin-top:14px}
+
+/* ---------- The copy of the Hub (always light, like the real app) ---------- */
+.app{position:absolute;inset:0;display:grid;grid-template-columns:200px 1fr;background:#fdf6fb;color:#0f172a;font-size:13px;line-height:1.4}
+.m-side{background:linear-gradient(180deg,#43104f,#1a0420);color:#fff;padding:14px 10px;display:flex;flex-direction:column;gap:4px;border-top:3px solid #ff40ff}
+.m-logo{display:flex;align-items:center;gap:8px;padding:2px 6px 12px;border-bottom:1px solid #ffffff22;margin-bottom:6px}
+.m-logo i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:#1a0420;font:800 10px var(--body);font-style:normal;border:2px solid #ff40ff}
+.m-logo b{font-family:var(--display);font-weight:400;color:#fffb00;font-size:16px;letter-spacing:.03em}
+.m-sec{font-size:9px;letter-spacing:.16em;color:#ff7dff;font-weight:700;margin:8px 8px 2px}
+.m-nav{padding:5px 8px;border-radius:8px;color:#f3e6f6;font-weight:500;font-size:12.5px}
+.m-nav.on{background:#ff40ff33;color:#fff;font-weight:700}
+.m-main{overflow:auto;padding:16px 20px 40px;position:relative;scrollbar-width:thin}
+.m-eyebrow{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#c0139f}
+.m-title{font-family:var(--display);font-weight:400;color:#c0139f;text-shadow:0 2px 0 #fffb00;font-size:26px;letter-spacing:.02em;margin:2px 0 4px}
+.m-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:12px}
+.m-btn{display:inline-flex;align-items:center;gap:6px;background:#ff40ff;color:#fff;font-weight:700;border-radius:10px;padding:8px 14px;font-size:12.5px;box-shadow:0 4px 12px #ff40ff44;white-space:nowrap}
+.m-btn.ghost{background:#fff;color:#334155;box-shadow:none;border:1px solid #e2e8f0}
+.m-btn.danger{background:#e11d48;box-shadow:none}
+.m-pills{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.m-pill{border:1px solid #e9d5ef;background:#fff;border-radius:999px;padding:5px 12px;font-weight:600;font-size:12px}
+.m-pill.on{background:#ff40ff;color:#fff;border-color:transparent}
+.m-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.m-tile{background:#fff;border:1px solid #eee3f1;border-radius:14px;padding:12px 14px}
+.m-tile span{color:#334155;font-weight:600;font-size:12px}
+.m-tile b{display:block;font-size:24px;margin-top:4px}
+.m-card{background:#fff;border-radius:14px;border:1px solid #ebe1ee;padding:12px}
+.m-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.m-step{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.m-step i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ff40ff;color:#fff;font:800 11px var(--body);font-style:normal}
+.m-step b{font-size:13.5px}
+.m-step em{margin-left:auto;font-style:normal;font-size:11px;color:#334155;font-weight:600}
+.m-lab{display:block;font-weight:700;font-size:11.5px;margin:9px 0 3px;color:#0f172a}
+.m-lab.req::after{content:" *";color:#e11d48}
+.m-in{min-height:30px;border:1px solid #cbd5e1;border-radius:9px;padding:6px 9px;background:#fff;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.m-in.sel::after{content:"▾";color:#64748b;font-size:10px}
+.m-in [data-bind]:empty::before{content:attr(data-ph);color:#64748b}
+.m-in.typing [data-bind]::after{content:"";display:inline-block;width:1px;height:14px;background:#0f172a;vertical-align:-2px;margin-left:1px;animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.m-note{font-size:10.5px;color:#334155;margin-top:3px;font-weight:600}
+.m-stepper{display:flex;align-items:center;border:1px solid #cbd5e1;border-radius:9px;overflow:hidden;width:120px;background:#fff}
+.m-stepper span{flex:1;text-align:center;font-weight:700}
+.m-stepper button{all:unset;width:32px;height:28px;text-align:center;background:#f8fafc;font-weight:800;color:#c0139f}
+.m-cal{margin-top:6px;border:1px solid #eee3f1;border-radius:10px;padding:6px}
+.m-cal .mh{display:flex;justify-content:space-between;font-weight:700;font-size:11px;margin-bottom:4px}
+.m-cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:10.5px}
+.m-cal .g span{padding:3px 0;border-radius:6px;color:#94a3b8}
+.m-cal .g .dn{color:#334155;font-weight:700;font-size:9.5px}
+.m-cal .g .run{background:#f3e8ff;color:#6d28d9;font-weight:700}
+.m-cal .g .pick{background:#ff40ff;color:#fff}
+.m-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:12px;display:flex;flex-direction:column;gap:4px}
+.m-row{display:flex;justify-content:space-between;gap:8px}
+.m-row b{font-variant-numeric:tabular-nums}
+.m-row.tot{border-top:1px solid #e2e8f0;padding-top:4px;font-weight:700}
+.m-row.tot b{color:#c0139f;font-size:14px}
+.m-cap{background:#f5f3ff;border:1px solid #ede9fe;border-radius:10px;padding:7px 10px;margin-top:10px}
+.m-cap small{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:#4c1d95;text-transform:uppercase}
+.m-cap b{display:block;color:#4c1d95;font-size:15px}
+.m-cap span{font-size:10px;color:#4c1d95}
+.m-check{display:flex;gap:6px;align-items:flex-start;font-size:11px;margin-top:8px;color:#0f172a;font-weight:600}
+.m-check i{flex:none;width:14px;height:14px;border-radius:4px;border:1.5px solid #94a3b8;background:#fff;margin-top:1px;display:grid;place-items:center;font-style:normal;font-size:10px;color:#fff}
+.m-check.on i{background:#ff40ff;border-color:#ff40ff}
+.m-check.on i::before{content:"✓"}
+.m-yn{display:flex;gap:6px}
+.m-yn span{border:1px solid #cbd5e1;border-radius:9px;padding:5px 16px;font-weight:700;background:#fff}
+.m-yn span.on{background:#ff40ff;border-color:#ff40ff;color:#fff}
+.m-att{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.m-att div{border:1px solid #e2e8f0;border-radius:8px;padding:5px 8px;font-size:11.5px;display:flex;gap:6px}
+.m-att div small{color:#64748b;font-weight:700;text-transform:uppercase;font-size:9.5px;letter-spacing:.06em;width:44px}
+.m-times{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-top:10px}
+.m-times small{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#334155}
+.m-times b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.m-bottom{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:10px;margin-top:10px;align-items:start}
+.m-sum{background:#0f172a;color:#fff;border-radius:14px;padding:12px 14px;font-size:12px}
+.m-sum h4{margin:0 0 6px;font-size:13px}
+.m-sum .m-row{padding:2px 0;border-bottom:1px solid #ffffff14}
+.m-sum .m-row span{color:#cbd5e1}
+.m-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.m-big{display:grid;place-items:center;border-radius:14px;padding:16px 8px;font-weight:800;font-size:15px;background:#fff;border:1px solid #e2e8f0;color:#334155}
+.m-big.go{background:#ff40ff;color:#fff;border:0;box-shadow:0 6px 16px #ff40ff55}
+.m-err{grid-column:1/-1;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;border-radius:9px;padding:6px 10px;font-weight:700;font-size:12px}
+.m-saved{max-width:520px;margin:10px auto 0;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 10px 30px #0f172a14}
+.m-saved .hd{background:#ff40ff;color:#fff;padding:14px 18px;display:flex;gap:12px;align-items:center}
+.m-saved .hd small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:.8;font-weight:700}
+.m-saved .hd b{font:800 24px ui-monospace,Menlo,monospace}
+.m-saved .ln{display:flex;justify-content:space-between;padding:8px 18px;border-top:1px solid #f1f5f9;font-size:12.5px}
+.m-saved .ln span{color:#334155}
+.m-saved .ln b.s{font-size:14px}
+.m-savedbtns{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.m-search{display:flex;gap:8px;margin-bottom:10px}
+.m-search .m-in{flex:1}
+table.m-t{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:12px}
+.m-t th{text-align:left;background:#faf5fb;padding:7px 8px;font-size:11px;color:#334155}
+.m-t td{padding:7px 8px;border-top:1px solid #f1e8f3;font-variant-numeric:tabular-nums}
+.m-t a{color:#c0139f;font-weight:700}
+.chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700}
+.chip.part{background:#fef3c7;color:#92400e}.chip.paid{background:#dcfce7;color:#166534}.chip.inv{background:#e0e7ff;color:#3730a3}.chip.unp{background:#ffe4e6;color:#9f1239}.chip.can{background:#e2e8f0;color:#334155}
+.m-ok{background:#ecfdf5;color:#065f46;border-radius:9px;padding:7px 10px;font-weight:700;margin-bottom:10px}
+.m-pay{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px}
+.m-pay .l{display:flex;gap:16px;font-size:12px;color:#334155}
+.m-pay .l b{color:#0f172a}
+.m-pay .r{display:flex;align-items:center;gap:10px}
+.m-pay .r small{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:#334155;text-align:right}
+.m-pay .r b{display:block;font-size:18px;text-align:right}
+.out-due{color:#be123c}.out-ok{color:#047857}
+.m-plist{font-size:12px;margin:6px 2px 0;display:flex;flex-direction:column;gap:3px}
+.m-plist div{display:flex;justify-content:space-between}
+.m-strip{display:flex;align-items:center;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-top:10px;font-size:12px}
+.m-link{color:#c0139f;font-weight:700}
+.m-hist{font-size:12px;display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.m-hist div span{color:#64748b}
+.m-hist div.new{background:#fdf4ff;border-radius:6px;padding:2px 4px}
+.m-cancel{border:1px solid #fecdd3;background:#fff1f2;border-radius:12px;padding:10px 12px;margin-top:12px;display:flex;gap:10px;align-items:flex-end}
+.m-cancel > div{flex:1}
+.m-modal{position:absolute;inset:0;background:#0f172a66;display:grid;place-items:center;z-index:5}
+.m-modal > div{background:#fff;border-radius:16px;padding:16px 18px;width:340px;box-shadow:0 20px 50px #0f172a55}
+.m-modal h4{margin:0 0 4px;font-size:15px}
+.m-sec2{margin-top:14px;padding-top:10px;border-top:1px solid #e2e8f0}
+.m-sec2 h4{margin:0;font-size:13px}
+
+/* Cursor, highlight ring and the pretend dropdown */
+.cursor{position:absolute;left:600px;top:400px;width:26px;height:26px;z-index:20;pointer-events:none;transition:left .7s cubic-bezier(.4,.1,.2,1),top .7s cubic-bezier(.4,.1,.2,1);filter:drop-shadow(0 2px 3px #0006)}
+.cursor svg{width:26px;height:26px;display:block}
+.cursor .clk{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:3px solid #ff40ff;opacity:0}
+.cursor.click .clk{animation:clk .5s ease-out}
+@keyframes clk{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.6)}}
+.ring{position:absolute;z-index:15;border:3px solid #fffb00;border-radius:12px;box-shadow:0 0 0 4px #ff40ff88,0 0 24px #ff40ffaa;pointer-events:none;opacity:0;transition:all .45s ease}
+.ring.on{opacity:1}
+.pop{position:absolute;z-index:18;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 12px 30px #0f172a33;padding:4px;font-size:12.5px;min-width:200px;display:none}
+.pop div{padding:6px 10px;border-radius:7px;white-space:nowrap}
+.pop div.hi{background:#ff40ff;color:#fff;font-weight:700}
+.pop div.grp{font-size:10px;font-weight:800;color:#64748b;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px 2px}
+.endcard{position:absolute;inset:0;z-index:25;background:#1a0420e6;color:#fff;display:none;place-items:center;text-align:center}
+.endcard.on{display:grid}
+.endcard h3{font-family:var(--display);font-weight:400;color:#fffb00;font-size:40px;margin:0 0 6px;letter-spacing:.03em}
+.endcard p{margin:0 0 18px;font-size:16px;color:#f3e6f6}
+.endcard button{all:unset;cursor:pointer;background:#ff40ff;color:#fff;font-weight:800;border-radius:12px;padding:12px 22px;font-size:16px;margin:0 6px}
+.endcard button.alt{background:#ffffff22}
+@media (prefers-reduced-motion: reduce){.cursor,.ring,.bar i{transition:none}.cursor.click .clk{animation:none}}
+/* Door, night lists and bus board screens */
+.d-scan{position:sticky;top:0;z-index:3;display:flex;justify-content:flex-end;margin-bottom:8px}
+.d-filt{display:flex;gap:8px;align-items:flex-end;background:#fff;border:1px solid #ebe1ee;border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.d-filt .m-in{width:150px}
+.d-line{font-weight:700;font-size:12.5px;margin:4px 0 10px}
+.d-h{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#64748b;margin:12px 0 6px}
+.d-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.d-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.d-card.in{background:#f0fdf4;border-color:#bbf7d0}
+.d-card.ns{background:#fff7ed;border-color:#fed7aa}
+.d-top{display:flex;justify-content:space-between;align-items:center}
+.d-top a{font-size:14px}
+.d-top b{font-size:13px}
+.d-sub{font-size:11.5px;color:#334155;font-weight:600}
+.d-flags{display:flex;gap:4px;flex-wrap:wrap}
+.fl{border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700}
+.fl.meal{background:#fef3c7;color:#92400e}.fl.due{background:#ffe4e6;color:#9f1239}.fl.cmt{background:#ede9fe;color:#5b21b6}.fl.ok{background:#dcfce7;color:#166534}
+.d-acts{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.d-b{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:4px 9px;font-weight:700;font-size:11.5px}
+.d-b.go{background:#ff40ff;border-color:#ff40ff;color:#fff}
+.d-show{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#334155;font-weight:600}
+.d-show i{font-style:normal;border:1px solid #cbd5e1;border-radius:6px;padding:2px 7px;color:#0f172a;font-weight:700;background:#fff}
+.d-cam{position:absolute;inset:0;z-index:6;background:#0f172acc;display:grid;place-items:center}
+.d-cam > div{background:#fff;border-radius:16px;padding:14px;width:360px;display:flex;flex-direction:column;gap:8px}
+.d-view{height:190px;border-radius:12px;background:linear-gradient(135deg,#1e293b,#334155);display:grid;place-items:center;position:relative}
+.d-view::after{content:"";position:absolute;inset:38px 105px;border:3px solid #fffb00;border-radius:10px}
+.d-qr{width:90px;height:90px;background:repeating-conic-gradient(#0f172a 0 25%,#fff 0 50%) 0 0/18px 18px;border:6px solid #fff;border-radius:4px}
+.d-amber{background:#fffbeb;border:2px solid #f59e0b;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.d-amber b.n{font-size:15px}
+.nl-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.nl-chip{border:1px solid #e9d5ef;background:#fff;border-radius:12px;padding:6px 12px;font-size:12px;font-weight:700;display:flex;flex-direction:column}
+.nl-chip small{font-weight:500;color:#475569;font-size:10.5px}
+.nl-chip.on{background:#ff40ff;color:#fff;border-color:#ff40ff}
+.nl-chip.on small{color:#fff}
+.nl-help{font-size:11.5px;color:#475569;margin:0 0 8px}
+.nl-sec{margin-top:10px}
+.nl-sec h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.tk{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:4px;border:1.5px solid #94a3b8;background:#fff;color:#fff;font-size:11px}
+tr.ticked td{background:#f0fdf4;color:#64748b;text-decoration:line-through}
+tr.ticked td:last-child{text-decoration:none}
+tr.ticked .tk{background:#16a34a;border-color:#16a34a}
+tr.ticked .tk::before{content:"✓"}
+.b-isl{background:#fff;border:1px solid #ebe1ee;border-radius:14px;padding:12px}
+.b-load{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.b-load span{border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:#f1f5f9;color:#334155}
+.b-load span.bus{background:#f0f9ff;color:#0c4a6e}
+.b-board{margin-top:10px;background:#fffbeb;border:2px solid #fbbf24;border-radius:12px;padding:10px}
+.b-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.b-hd h5{margin:0;background:#f59e0b;color:#000;font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:15px;padding:3px 10px;border-radius:6px}
+.b-hd .ar{background:#fff;border:1px solid #fbbf24;border-radius:7px;padding:1px 9px;font-weight:900;font-size:15px}
+.b-hd .wh{font-weight:900;font-size:15px}
+.b-hd .pl{border-radius:999px;padding:3px 10px;font-weight:700;font-size:11.5px;border:1px solid #cbd5e1;background:#fff}
+.b-hd .pl.on{background:#0f172a;color:#fff;border-color:#0f172a}
+.b-hd .bt{display:inline-flex;border:1px solid #cbd5e1;border-radius:7px;overflow:hidden}
+.b-hd .bt span{padding:3px 10px;font-weight:700;font-size:11.5px;background:#fff}
+.b-hd .bt span.on{background:#0369a1;color:#fff}
+.b-note{font-size:10.5px;font-weight:700;color:#78350f;margin:6px 0}
+.b-list{display:flex;flex-direction:column;gap:4px;margin:6px 0 8px;padding:0;list-style:none}
+.b-list li{display:flex;align-items:center;gap:8px;background:#fff;border-radius:8px;padding:5px 8px;font-size:12px;transition:transform .35s}
+.b-list li.moved{background:#fdf4ff;outline:2px solid #ff40ff55}
+.b-list .no{width:18px;text-align:right;font-weight:700;color:#64748b;font-size:11px}
+.b-list .tm{width:70px;min-height:24px;padding:2px 6px;font-variant-numeric:tabular-nums}
+.b-list .tm.chg{border-color:#fb7185;background:#fff1f2;font-weight:700;color:#881337}
+.b-list .was{font-size:10px;color:#64748b}
+.b-list .lb{flex:1}
+.b-list .mv{font-weight:800;padding:0 6px;color:#0f172a}
+.b-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.b-btn{border-radius:8px;padding:6px 11px;font-weight:700;font-size:12px;background:#6d28d9;color:#fff}
+.b-btn.off{opacity:.4}
+.b-btn.rs{background:#fff;color:#9f1239;border:1px solid #fda4af}
+.b-btn.ok{background:#047857}
+.b-btn.wh{background:#fff;color:#1e293b;border:1px solid #cbd5e1}
+.b-conf{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #fbbf24;border-radius:8px;padding:6px 8px;font-weight:700;font-size:12px}
+.b-saved{margin-top:8px;background:#d1fae5;color:#064e3b;font-weight:800;border-radius:8px;padding:6px 10px;font-size:12px}
+.b-warn{font-size:11px;color:#92400e}
+.rs-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #ebe1ee;border-radius:12px;padding:10px;margin-top:8px}
+.rs-bar .b-btn{font-size:11.5px}
+.rs-bar small{width:100%;font-size:10.5px;color:#475569}
+.dm-player{background:#fff;border:1px solid #ebe1ee;border-radius:14px;overflow:hidden}
+.dm-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px}
+.dm-tabs span{border:1px solid #ead9ec;border-radius:999px;padding:4px 10px 4px 4px;font-weight:600;font-size:11.5px;display:flex;align-items:center;gap:6px}
+.dm-tabs span i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#fbe3f8;color:#d61fc0;font:800 10px var(--body);font-style:normal}
+.dm-tabs span.on{background:#d61fc0;color:#fff;border-color:transparent}
+.dm-tabs span.on i{background:#fff}
+.dm-screen{height:170px;background:#2a0d33;display:grid;place-items:center;color:#f3e6f6;font-weight:700}
+.dm-cap{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid #ead9ec;font-size:12px}
+.dm-cap .c{display:flex;gap:5px}
+.dm-cap .c span{border:1px solid #ead9ec;border-radius:8px;padding:4px 9px;font-weight:700}
+.dm-cap .c span.p{background:#d61fc0;color:#fff;border-color:transparent}
+.dm-steps{padding:6px 10px 10px;font-size:11.5px;display:flex;flex-direction:column;gap:2px}
+.dm-steps div{padding:3px 6px;border-radius:6px}
+.dm-steps div.on{background:#fbe3f8;font-weight:700}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="eyebrow">MHT Shows Hub · Staff training</span>
+      <h1>Staff training</h1>
+      <p class="lede">Pick a topic, then click a lesson to watch it play or step through it at your own pace. Everything in the lessons is example data: the guests, partners and bookings are made up.</p>
+    </div>
+    <div class="safe"><b>Tip:</b> press <b>Space</b> to play or pause, and the <b>arrow keys</b> to go back or forward one step. Click any written step below to jump straight to it.</div>
+  </header>
+
+  <div class="cats" id="home"></div>
+  <div id="lessonView" hidden style="display:flex;flex-direction:column;gap:18px">
+  <div class="crumb"><button class="btn" id="bHome">← All lessons</button><span id="crumbTxt"></span></div>
+
+  <div class="player">
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage" id="stage">
+        <div class="app" id="app"></div>
+        <div class="ring" id="ring"></div>
+        <div class="pop" id="pop"></div>
+        <div class="cursor" id="cursor"><span class="clk"></span><svg viewBox="0 0 24 24"><path d="M4 2l15 11-6.5 1 3.6 7-2.7 1.3-3.5-7.1L4 20z" fill="#fff" stroke="#1a0420" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+        <div class="endcard" id="endcard"><div><h3>Lesson done</h3><p id="endText"></p><button id="endAgain" class="alt">Watch again</button><button id="endNext">Next lesson</button></div></div>
+      </div>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="caption">
+      <div>
+        <div class="cap-count" id="capCount"></div>
+        <div class="cap-text" id="capText" aria-live="polite"></div>
+        <div class="cap-tip" id="capTip"></div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="bRestart" title="Start again">⟲ Restart</button>
+        <button class="btn" id="bPrev" aria-label="Previous step">◀</button>
+        <button class="btn primary" id="bPlay">▶ Play</button>
+        <button class="btn" id="bNext" aria-label="Next step">▶▶</button>
+        <button class="btn" id="bSpeed" title="Playback speed">1×</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="written">
+    <div class="card">
+      <h2 id="wTitle"></h2>
+      <p class="sub" id="wSub"></p>
+      <ol class="steps" id="wSteps"></ol>
+    </div>
+    <div>
+      <div class="card side" id="goodToKnow"></div>
+      <div class="card side">
+        <h3>More lessons on the way</h3>
+        <ul>
+          <li>Email bookings (checking ones the Hub read from the inbox)</li>
+          <li>Invoicing and sending an invoice to Holded</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const app=$("#app"), stage=$("#stage"), wrapEl=$("#stageWrap"), cur=$("#cursor"), ring=$("#ring"), pop=$("#pop");
+const W=1100,H=680; let K=1;
+const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+function fit(){K=wrapEl.clientWidth/W;stage.style.transform="scale("+K+")";wrapEl.style.height=(H*K)+"px";}
+new ResizeObserver(fit).observe(wrapEl);fit();
+
+/* ---------- example data ---------- */
+const PRICE={adult:49,child:25};
+const NIGHTS={"2026-12-01":"Tue 1 Dec 2026","2026-12-04":"Fri 4 Dec 2026","2026-12-08":"Tue 8 Dec 2026","2026-12-11":"Fri 11 Dec 2026","2026-12-15":"Tue 15 Dec 2026","2026-12-18":"Fri 18 Dec 2026"};
+const SHOW="MHT Show Lanzarote · Adult €49 · Child €25";
+const HOTELS={"Sands Beach Resort":{stop:"Costa Teguise · Sands Beach (stop 4)",time:"19:05",area:"Costa Teguise"},"Hotel Lancelot":{stop:"Arrecife · Lancelot bus stop (stop 2)",time:"18:40",area:"Arrecife"}};
+const eur=n=>"€"+n.toFixed(2);
+
+/* ---------- state + bindings ---------- */
+let S={};
+function freshState(o){return Object.assign({island:"",date:"",show:"",ticket:"Standard ticket",adults:0,children:0,infants:0,partner:"",billing:"",name:"",mobile:"",email:"",sendTicket:true,sendUpdate:true,diet:null,dietNotes:"",hotel:"",getting:"Bus",ticketNo:"",comments:"",paid:0,payments:[],saved:false,cancelReason:"",history:[],newHist:false,error:""},o||{});}
+function view(){
+  const total=S.show?S.adults*PRICE.adult+S.children*PRICE.child:0;
+  const comm=+(total*0.2).toFixed(2);
+  const h=HOTELS[S.hotel];
+  const pax=[S.adults?S.adults+" adult"+(S.adults>1?"s":""):"",S.children?S.children+" child"+(S.children>1?"ren":""):"",S.infants?S.infants+" infant"+(S.infants>1?"s":""):""].filter(Boolean).join(", ");
+  const outstanding=Math.max(0,+(total-S.paid).toFixed(2));
+  return {
+    island:S.island,dateLabel:S.date?NIGHTS[S.date]:"",show:S.show,ticket:S.ticket,adults:S.adults,children:S.children,infants:S.infants,
+    partner:S.partner,billing:S.billing,name:S.name,mobile:S.mobile,email:S.email,dietNotes:S.dietNotes,hotel:S.hotel,getting:S.getting,
+    stop:h?h.stop:"",stopNote:h?"Assigned by hotel: "+h.area+".":"",pickTime:h?h.time:"—",showTime:S.show?"21:00":"—",
+    ticketNo:S.ticketNo,comments:S.comments,cancelReason:S.cancelReason,
+    totalLine:S.show?(S.adults+" × €49.00"+(S.children?" + "+S.children+" × €25.00":"")):"",
+    total:eur(total),comm:"−"+eur(comm),deposit:eur(comm),
+    sumShow:S.show?"MHT Show Lanzarote":"—",sumDate:S.date?NIGHTS[S.date]:"—",sumPax:pax||"—",sumStop:h?h.stop:"Not set",sumTime:h?h.time:"—",
+    sumNotes:S.diet?(S.dietNotes||"Dietary noted"):"—",
+    capacity:S.date?(S.date==="2026-12-08"?"143 tickets":"96 tickets"):"—",
+    payTotal:eur(total),payDeposit:eur(comm),payPaid:eur(S.paid),outstanding:outstanding>0?eur(outstanding):"Paid in full",outRaw:outstanding,
+    savedPax:pax
+  };
+}
+function refresh(){
+  const v=view();
+  $$("[data-bind]",app).forEach(el=>{const k=el.dataset.bind;if(k in v)el.textContent=v[k];});
+  $$(".m-cal .g [data-d]",app).forEach(el=>el.classList.toggle("pick",el.dataset.d===S.date));
+  const y=$("#yn-yes",app),n=$("#yn-no",app);if(y){y.classList.toggle("on",S.diet===true);n.classList.toggle("on",S.diet===false);}
+  const dd=$("#dietWrap",app);if(dd)dd.hidden=S.diet!==true;
+  const st=$("#chkTicket",app);if(st)st.classList.toggle("on",S.sendTicket);
+  const su=$("#chkUpdate",app);if(su)su.classList.toggle("on",S.sendUpdate);
+  const att=$("#att",app);if(att){const rows=[];for(let i=0;i<S.adults;i++)rows.push(["Adult",i===0&&S.name?S.name:"Adult "+(i+1)]);for(let i=0;i<S.children;i++)rows.push(["Child","Child "+(i+1)]);att.innerHTML=rows.length?rows.map(r=>"<div><small>"+r[0]+"</small>"+r[1]+"</div>").join(""):"<div style='justify-content:center;color:#64748b'>Change the adult / child / infant counts to add names</div>";}
+  const out=$("#outVal",app);if(out){out.className=v.outRaw>0?"out-due":"out-ok";}
+  const pl=$("#plist",app);if(pl)pl.innerHTML=S.payments.length?S.payments.map(p=>"<div><span>"+p[0]+"</span><b>"+p[1]+"</b></div>").join(""):"<div><span>No payments recorded yet.</span></div>";
+  const ap=$("#btnAddPay",app);if(ap)ap.hidden=v.outRaw<=0;
+  const ok=$("#okSaved",app);if(ok)ok.hidden=!S.saved;
+  const hi=$("#hist",app);if(hi)hi.innerHTML=S.history.map((h,i)=>"<div"+(S.newHist&&i===0?" class='new'":"")+"><span>"+h[0]+" · </span><b>"+h[1]+"</b><span> · </span>"+h[2]+"</div>").join("");
+  const er=$("#formErr",app);if(er){er.hidden=!S.error;er.textContent=S.error;}
+  refreshX();
+}
+
+/* ---------- screens ---------- */
+const NAV=[["OVERVIEW"],["Dashboard","dash"],["Show calendar"],["Outlook"],["OPERATIONS"],["Shows"],["Bookings","bookings"],["Email bookings"],["Door","door"],["Night lists","lists"],["Invoicing"],["Partners"],["Hotels"],["Bus board","buses"],["TEAM"],["Chat"],["Customer inbox"],["Staff training","demo"]];
+function shell(active,inner){
+  return "<aside class='m-side'><div class='m-logo'><i>MHT</i><b>The MHT Hub</b></div>"+
+    NAV.map(n=>n.length===1&&n[0]===n[0].toUpperCase()&&n[0].length>3&&!/[a-z]/.test(n[0])?"<div class='m-sec'>"+n[0]+"</div>":"<div class='m-nav"+(n[1]===active?" on":"")+"' id='nav-"+(n[1]||n[0].replace(/\W/g,""))+"'>"+n[0]+"</div>").join("")+
+    "</aside><main class='m-main' id='main'>"+inner+"</main>";
+}
+function dashboard(){
+  return shell("dash","<div class='m-head'><div><div class='m-eyebrow'>Welcome back, Ruth 👋</div><div class='m-title'>The MHT Hub</div></div><span class='m-btn' id='btnNew'>+ New booking</span></div>"+
+  "<div class='m-pills'><span class='m-pill on'>All islands</span><span class='m-pill'>Lanzarote</span><span class='m-pill'>Tenerife</span><span class='m-pill'>Gran Canaria</span></div>"+
+  "<div class='m-tiles'><div class='m-tile'><span>Tonight's pax</span><b>86</b></div><div class='m-tile'><span>Bookings this month</span><b>412</b></div><div class='m-tile'><span>Net revenue</span><b>€14,280</b></div><div class='m-tile'><span>Unpaid</span><b>9</b></div></div>"+
+  "<div class='m-card' style='margin-top:12px;height:300px;color:#64748b;display:grid;place-items:center'>Tonight's shows, buses and messages show here.</div>");
+}
+function inp(bind,ph,id,sel){return "<div class='m-in"+(sel?" sel":"")+"' id='"+id+"'><span data-bind='"+bind+"' data-ph='"+ph+"'></span></div>";}
+function calendar(){
+  let g="<div class='g'>"+["M","T","W","T","F","S","S"].map(d=>"<span class='dn'>"+d+"</span>").join("")+"<span></span>";
+  for(let d=1;d<=31;d++){const iso="2026-12-"+String(d).padStart(2,"0");const run=NIGHTS[iso]||[22,25,29].includes(d);g+="<span class='"+(run?"run":"")+"' data-d='"+iso+"' id='cal-"+d+"'>"+d+"</span>";}
+  return "<div class='m-cal'><div class='mh'><span>‹</span><span>December 2026</span><span>›</span></div>"+g+"</div></div>";
+}
+function form(mode){
+  const edit=mode==="edit";
+  return "<div class='m-grid3'>"+
+  "<div class='m-card'><div class='m-step'><i>1</i><b>Island, date, ticket</b></div>"+
+   "<label class='m-lab req'>Island</label>"+inp("island","All islands","f-island",1)+
+   "<label class='m-lab req'>Date</label>"+inp("dateLabel","Select a night…","f-date",1)+calendar()+
+   "<div class='m-note'>Purple dates are nights a show runs. <u>Night not listed</u></div>"+
+   "<label class='m-lab req'>Show</label>"+inp("show","Select a show","f-show",1)+
+   "<label class='m-lab'>Ticket type</label>"+inp("ticket","Standard ticket","f-ticket",1)+
+   "<div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px'>"+
+   ["adults","children","infants"].map((k,i)=>"<div><label class='m-lab"+(i?"":" req")+"'>"+k[0].toUpperCase()+k.slice(1)+"</label><div class='m-stepper' style='width:auto'><button id='"+k+"-minus'>−</button><span data-bind='"+k+"'></span><button id='"+k+"-plus'>+</button></div></div>").join("")+"</div>"+
+   "<label class='m-lab req'>Partner / supplier</label>"+inp("partner","Type a partner name…","f-partner")+
+   "<label class='m-lab'>Billing for this booking</label>"+inp("billing","Deposit — collect 20% now","f-billing",1)+
+   "<div class='m-box' id='f-price'><div class='m-row'><span>Ticket total <span data-bind='totalLine' style='color:#64748b'></span></span><b data-bind='total'></b></div><div class='m-row'><span>Partner commission (20%)</span><b data-bind='comm' style='color:#e11d48'></b></div><div class='m-row tot'><span>Deposit to collect</span><b data-bind='deposit'></b></div></div>"+
+   "<div class='m-cap'><small>Capacity left tonight</small><b data-bind='capacity'></b><span>Bus 31/53 · 22 seats free</span></div>"+
+  "</div>"+
+  "<div class='m-card'><div class='m-step'><i>2</i><b>Attendees</b></div>"+
+   "<label class='m-lab req'>Lead booking name</label>"+inp("name","","f-name")+
+   "<label class='m-lab'>Mobile</label><div style='display:flex;gap:6px'><div class='m-in sel' style='width:70px'>+44</div><div style='flex:1'>"+inp("mobile","7700 900123","f-mobile")+"</div></div>"+
+   "<label class='m-lab req'>Email</label>"+inp("email","","f-email")+
+   "<div class='m-check' style='margin-top:4px;font-weight:500'><i></i>Guest has no email</div>"+
+   (edit?"<div class='m-check' id='chkUpdate'><i></i>If anything the guest sees changes (date, guests, hotel, pick-up, total…), send them the updated booking by email and WhatsApp</div>"
+        :"<div class='m-check' id='chkTicket'><i></i>Send the guest their ticket (email / text) with QR and pick-up details</div>")+
+   "<div class='m-att' id='att'></div>"+
+   "<label class='m-lab req'>Dietary requirements?</label><div class='m-yn' id='f-diet'><span id='yn-yes'>Yes</span><span id='yn-no'>No</span></div>"+
+   "<div id='dietWrap' hidden><label class='m-lab req'>Dietary details</label>"+inp("dietNotes","e.g. 1x gluten free, child nut allergy","f-dietnotes")+"</div>"+
+  "</div>"+
+  "<div class='m-card'><div class='m-step'><i>3</i><b>Pick-up</b></div>"+
+   "<label class='m-lab req'>Hotel</label>"+inp("hotel","Type a hotel, or Private…","f-hotel")+
+   "<label class='m-lab'>Getting there</label>"+inp("getting","Bus","f-getting",1)+
+   "<div class='m-note'>Bus puts them on the coach list. Private and own way pay the no-bus price.</div>"+
+   "<label class='m-lab req'>Pick-up point</label>"+inp("stop","— pick a stop —","f-stop",1)+"<div class='m-note' data-bind='stopNote'></div>"+
+   "<div class='m-times' id='f-times'><div><small>Pick-up</small><b data-bind='pickTime'></b></div><div><small>Show starts</small><b data-bind='showTime'></b></div></div>"+
+   "<label class='m-lab'>Supplier ticket #</label>"+inp("ticketNo","","f-ticketno")+
+   "<label class='m-lab'>Ticket photo</label><div class='m-in' style='color:#64748b'>Choose photo…</div>"+
+   "<label class='m-lab'>Comments (office list)</label>"+inp("comments","","f-comments")+
+   "<label class='m-lab'>Office-only comments</label>"+inp("x","","f-officeonly")+
+  "</div></div>"+
+  "<div class='m-bottom'>"+
+   "<div class='m-sum' id='f-summary'><h4>Booking summary</h4>"+
+    [["Show","sumShow"],["Date","sumDate"],["Attendees","sumPax"],["Pick-up","sumStop"],["Pick-up time","sumTime"],["Show time","showTime"],["Special notes","sumNotes"]].map(r=>"<div class='m-row'><span>"+r[0]+"</span><b data-bind='"+r[1]+"'></b></div>").join("")+"</div>"+
+   "<div class='m-card'><b>Price breakdown</b><div class='m-box' style='margin-top:6px'><div class='m-row'><span>Total including extras</span><b data-bind='total'></b></div><div class='m-row'><span>Partner commission (20%)</span><b data-bind='comm'></b></div><div class='m-row tot'><span>Deposit to collect</span><b data-bind='deposit'></b></div></div><div class='m-note' style='margin-top:6px'>Once confirmed, the booking appears in that night's lists and on the bus board.</div></div>"+
+   "<div class='m-actions'><div class='m-err' id='formErr' hidden></div><div class='m-big' id='btnCancel'>Cancel</div><div class='m-big go' id='btnConfirm'>✓ "+(edit?"Update booking":"Confirm booking")+"</div></div>"+
+  "</div>";
+}
+function newBooking(){
+  return shell("bookings","<div class='m-link' style='font-size:12px'>← Back to bookings</div><div class='m-head' style='margin-top:4px'><div><div class='m-eyebrow'>Operations</div><div class='m-title'>New booking</div></div></div>"+form("create"));
+}
+function savedPanel(){
+  const v=view();
+  return shell("bookings","<div class='m-head'><div><div class='m-eyebrow'>Operations</div><div class='m-title'>New booking</div></div></div>"+
+   "<div class='m-saved' id='savedCard'><div class='hd'><span style='font-size:26px'>✓</span><div><small>Booking saved</small><b>MHT-1042</b></div></div>"+
+   [["Guest",S.name],["Show","MHT Show Lanzarote"],["Date",NIGHTS[S.date],1],["Party",v.savedPax],["Pick-up stop",v.stop,1],["Pick-up time",v.pickTime,1],["Show starts","21:00"],["Total",v.total],["Deposit to collect",v.deposit,1]]
+   .map(r=>"<div class='ln'><span>"+r[0]+"</span><b class='"+(r[2]?"s":"")+"'>"+r[1]+"</b></div>").join("")+"</div>"+
+   "<div class='m-savedbtns'><span class='m-btn' id='btnAnother'>Take another booking</span><span class='m-btn ghost' id='btnPrintConf'>Print confirmation</span><span class='m-btn ghost'>Print</span><span class='m-btn ghost' id='btnBackList'>Back to bookings</span></div>");
+}
+const ROWS=[["MHT-1046","Daniel Jones","Fri 4 Dec 2026","€98.00","€78.40","Canarias Tours","part"],["MHT-1045","Lisa Moreno","Tue 8 Dec 2026","€147.00","—","Holiday Club Lanzarote","inv"],["MHT-1044","Peter & Ann Walsh","Fri 4 Dec 2026","€98.00","€0.00","Direct","paid"],["MHT-1042","Sarah Example","Fri 4 Dec 2026","€123.00","€98.40","Sunshine Excursions","part"],["MHT-1039","Tom Becker","Tue 1 Dec 2026","€49.00","€49.00","Sunshine Excursions","unp"]];
+const CHIP={part:"Part paid",inv:"Invoice",paid:"Paid",unp:"Unpaid",can:"Cancelled"};
+function bookingsList(){
+  return shell("bookings","<div class='m-head'><div><div class='m-eyebrow'>Operations</div><div class='m-title'>Bookings</div></div><div style='display:flex;gap:6px'><span class='m-btn ghost'>Download CSV</span><span class='m-btn'>+ New booking</span></div></div>"+
+  "<div class='m-pills'><span class='m-pill'>Tonight</span><span class='m-pill on' id='pill7'>7 days</span><span class='m-pill'>4 weeks</span><span class='m-pill' id='pillAll'>All dates</span><span class='m-pill'>Last 50 taken</span><span class='m-pill'>Cancel requests</span></div>"+
+  "<div class='m-search'>"+inp("q","Name, ref, show, partner, hotel, stop, email…","f-search")+"<div class='m-in sel' style='width:130px'>All islands</div><div class='m-in sel' style='width:130px'>All shows</div></div>"+
+  "<table class='m-t'><thead><tr><th>Ref</th><th>Name</th><th>Show</th><th>Show date</th><th>Price</th><th>Still to collect</th><th>Partner</th><th>Status</th></tr></thead><tbody id='rows'>"+
+  ROWS.map(r=>"<tr data-name='"+r[1].toLowerCase()+"'><td><a id='ref-"+r[0]+"'>"+r[0]+"</a></td><td>"+r[1]+"</td><td>MHT Show Lanzarote</td><td>"+r[2]+"</td><td>"+r[3]+"</td><td>"+r[4]+"</td><td>"+r[5]+"</td><td><span class='chip "+r[6]+"'>"+CHIP[r[6]]+"</span></td></tr>").join("")+"</tbody></table>");
+}
+function bookingPage(){
+  return shell("bookings","<div class='m-link' style='font-size:12px'>← Back to bookings</div><div class='m-head' style='margin-top:4px'><div><div class='m-eyebrow'>Operations</div><div class='m-title'>Edit booking · MHT-1042</div><div style='font-size:11.5px;color:#334155;font-weight:600'>Created 17/11/2026 10:12 by Ruth · Bus · Paid by Card</div></div><span class='m-btn ghost'>Send to chat</span></div>"+
+  "<div class='m-card' style='padding:14px'>"+
+  "<div class='m-ok' id='okSaved' hidden>Saved.</div>"+
+  "<div class='m-pay' id='paybox'><div class='l'><span>Total <b data-bind='payTotal'></b></span><span>Deposit <b data-bind='payDeposit'></b></span><span>Paid <b data-bind='payPaid'></b></span></div><div class='r'><div><small>Outstanding balance</small><b id='outVal' data-bind='outstanding'></b></div><span class='m-btn' id='btnAddPay'>Add payment</span></div></div>"+
+  "<div class='m-plist' id='plist'></div>"+
+  "<div class='m-strip'><b>Ticket photo</b><span class='m-btn ghost' style='padding:4px 10px'>Add photo</span><span style='color:#334155'>The partner's voucher or ticket. Shows here, on the night lists and at the door.</span></div>"+
+  "<div style='margin:10px 0'><span class='m-link'>🖨 Print confirmation</span> <span style='font-size:11px;color:#334155'>Ruth's guest confirmation for Lanzarote (opens as a PDF).</span></div>"+
+  form("edit")+
+  "<div class='m-sec2' style='display:flex;align-items:center;gap:10px'><span class='m-btn' id='btnSendTicket'>Send ticket to guest</span><span class='m-check' style='margin:0;font-weight:500'><i></i>Mark as updated pick-up details</span><span style='font-size:11px;color:#334155'>Sends by email and text.</span></div>"+
+  "<div class='m-cancel' id='cancelBox'><div><label class='m-lab' style='margin-top:0'>Cancel this booking</label>"+inp("cancelReason","Guest cancelled / no-show / duplicate…","f-cancel")+"</div><span class='m-btn danger' id='btnCancelBooking'>Cancel booking</span></div>"+
+  "<div class='m-sec2'><h4>History</h4><div class='m-hist' id='hist'></div></div>"+
+  "</div>");
+}
+
+/* ---------- Door, Night lists, Bus board, Demo screens ---------- */
+const DOOR0=[
+ {ref:"MHT-1042",name:"Sarah Example",pax:3,hotel:"Sands Beach Resort",stop:"Sands Beach (stop 4)",time:"19:05",ticket:"GYG-48213",meal:"1x gluten free",due:29.40},
+ {ref:"MHT-1046",name:"Daniel Jones",pax:2,hotel:"Hotel Lancelot",stop:"Lancelot bus stop (stop 2)",time:"18:40",ticket:"",due:78.40},
+ {ref:"MHT-1047",name:"Olivia Grant",pax:2,hotel:"Hotel Fariones",stop:"Fariones (stop 6)",time:"19:20",ticket:"VIA-77120",cmt:"Birthday, card on the table"},
+ {ref:"MHT-1044",name:"Peter & Ann Walsh",pax:2,hotel:"Private transfer",stop:"",time:"",ticket:""},
+ {ref:"MHT-1039",name:"Tom Baker",pax:4,hotel:"Hotel Beatriz",stop:"Beatriz (stop 5)",time:"19:10",ticket:"",meal:"1x vegan",inAt:"20:31",inPax:4}
+];
+const sur=n=>n.split(" ").pop();
+function doorState(){return {door:DOOR0.map(d=>Object.assign({},d)),cam:false,scan:null,lists:[],ticks:[]};}
+function doorCard(d){
+  const flags=[d.meal?"<span class='fl meal'>Meal: "+d.meal+"</span>":"",d.due>0?"<span class='fl due'>"+eur(d.due)+" to pay</span>":"",d.cmt?"<span class='fl cmt'>"+d.cmt+"</span>":"",d.paidHow?"<span class='fl ok'>Paid "+(d.paidHow==="cash"?"cash":"on card")+" at the door</span>":""].join("");
+  let acts="";
+  if(d.ns){acts="<div style='width:100%;font-size:11.5px;font-weight:700'>"+d.pax+" of "+d.pax+" no-show · choose:</div><span class='d-b' id='dchg-"+d.ref+"'>Charge anyway</span><span class='d-b'>Write off</span><span class='d-b'>Ticket photo</span>";}
+  else if(d.inAt){acts="<span class='d-sub'>In at "+d.inAt+" · "+d.inPax+" of "+d.pax+"</span><span class='d-b'>Undo</span>";}
+  else{acts="<span class='d-show' id='dshow-"+d.ref+"'>Showed <i>"+d.pax+"</i></span><span class='d-b'>Mark</span><span class='d-b go' id='dall-"+d.ref+"'>All in</span><span class='d-b' id='dnone-"+d.ref+"'>None</span>";}
+  if(!d.ns&&d.due>0)acts+="<span class='d-b' id='dcash-"+d.ref+"'>Paid cash</span><span class='d-b' id='dcard-"+d.ref+"'>Paid on card</span>";
+  if(d.paidHow)acts+="<span class='d-b'>Undo "+(d.paidHow==="cash"?"cash":"card")+"</span>";
+  return "<div class='d-card"+(d.inAt?" in":d.ns?" ns":"")+"' id='dc-"+d.ref+"'><div class='d-top'><a class='m-link'>"+d.name+"</a><b>"+d.pax+" pax</b></div>"+
+   "<div class='d-sub'>"+d.ref+" · MHT Show Lanzarote</div><div class='d-sub' style='font-weight:500'>"+(d.stop?d.hotel+" · "+d.stop+" · "+d.time:d.hotel+" · No pickup")+"</div>"+
+   (flags?"<div class='d-flags' id='fl-"+d.ref+"'>"+flags+"</div>":"")+"<div class='d-acts'>"+acts+"</div></div>";
+}
+function doorLists(){
+  const w=S.door.filter(d=>!d.inAt&&!d.ns).sort((a,b)=>sur(a.name).localeCompare(sur(b.name))),a=S.door.filter(d=>d.inAt),n=S.door.filter(d=>d.ns);
+  return "<div class='d-h'>Waiting ("+w.length+")</div><div class='d-grid' id='sec-wait'>"+w.map(doorCard).join("")+"</div>"+
+   "<div class='d-h'>Arrived ("+a.length+")</div><div class='d-grid' id='sec-in'>"+a.map(doorCard).join("")+"</div>"+
+   (n.length?"<div class='d-h'>No-show ("+n.length+")</div><div class='d-grid' id='sec-ns'>"+n.map(doorCard).join("")+"</div>":"");
+}
+function camPanel(){
+  if(!S.cam)return "";
+  if(!S.scan)return "<div class='m-card' style='margin-bottom:8px'><div class='d-view' id='camView'><div class='d-qr'></div></div><div class='m-note'>Or paste ticket link <span class='m-in' style='display:inline-flex;width:220px;vertical-align:middle;min-height:24px'></span> <b>File in</b></div></div>";
+  const d=S.door.find(x=>x.ref===S.scan.ref);
+  return "<div class='d-amber' id='scanCard'><b class='n'>"+d.name+" · "+d.ref+"</b><span>MHT Show Lanzarote · "+d.pax+" booked · "+eur(d.due)+" still to pay</span>"+
+   "<div style='display:flex;align-items:center;gap:8px' id='scanCount'><b>How many turned up?</b><div class='m-stepper'><button>−</button><span>"+S.scan.n+"</span><button>+</button></div><span>of "+d.pax+"</span></div>"+
+   "<div style='display:flex;gap:6px'><span class='m-btn' id='scanGo'>Confirm "+S.scan.n+" in</span><span class='m-btn ghost'>Cancel</span></div></div>";
+}
+function doorPage(){
+  return shell("door","<div class='m-head'><div><div class='m-eyebrow'>Door staff</div><div class='m-title'>Door</div><div style='font-size:11.5px;color:#334155;font-weight:600;max-width:560px'>Fri · 2026-12-04 · live arrivals: scan the guest QR or tap them in and they move to Arrived with the time.</div></div></div>"+
+   "<div class='d-scan'><span class='m-btn' id='btnScan'><span data-bind='scanLabel'></span></span></div><div id='camWrap'></div>"+
+   "<div class='d-filt' id='d-filt'><div><label class='m-lab' style='margin-top:0'>Date</label><div class='m-in'>04/12/2026</div></div><div><label class='m-lab' style='margin-top:0'>Island</label><div class='m-in sel'>Lanzarote</div></div><div><label class='m-lab' style='margin-top:0'>Show</label><div class='m-in sel'>All shows</div></div><span class='m-btn ghost'>Go</span></div>"+
+   "<div class='d-line' id='d-line' data-bind='doorLine'></div><div id='doorLists'></div>");
+}
+const NLV=[["office","Office list","Diet, tickets, refs — check people off"],["bus","Bus pick-ups","Stops, times, move a booking"],["meals","Special meals","Dietary only"],["door","Door","Arrived / cash / card"]];
+function nlTable(view){
+  const rows=view==="meals"?S.door.filter(d=>d.meal):S.door;
+  if(view==="door")return "<div class='nl-sec' id='sec-door'><h4>Door <span class='m-btn ghost' style='padding:4px 10px'>Print door list PDF</span></h4><table class='m-t'><thead><tr><th>Guest</th><th>Ref</th><th>Pax</th><th>Arrived</th><th>Cash</th><th>Card</th></tr></thead><tbody>"+
+    rows.map(d=>"<tr><td>"+d.name+"</td><td>"+d.ref+"</td><td>"+d.pax+"</td><td>"+(d.inAt?d.inAt+" · "+d.inPax:d.ns?"No-show":"—")+"</td><td>"+(d.paidHow==="cash"?"✓":"")+"</td><td>"+(d.paidHow==="card"?"✓":"")+"</td></tr>").join("")+"</tbody></table></div>";
+  const title=view==="meals"?"Special meals":"Office list";
+  const extra=view==="meals"?"<span style='display:flex;gap:6px'><span class='m-btn ghost' style='padding:4px 10px' id='btnChefs'>Send to the chefs</span><span class='m-btn ghost' style='padding:4px 10px'>Print meals PDF</span></span>":"<span class='m-btn ghost' style='padding:4px 10px'>Print office list PDF</span>";
+  return "<div class='nl-sec' id='sec-"+view+"'><h4>"+title+" "+extra+"</h4><table class='m-t' id='tbl-"+view+"'><thead><tr><th><u>Ref</u></th><th><u>Guest</u></th><th>Show</th><th><u>Hotel</u></th><th>Pax</th><th>Ticket</th><th>Diet / flags</th><th>Door</th><th>Tick</th></tr></thead><tbody>"+
+   rows.map(d=>"<tr class='"+(S.ticks.includes(d.ref+view)?"ticked":"")+"'><td>"+d.ref+"</td><td>"+d.name+"</td><td>MHT Lanzarote</td><td>"+d.hotel+"</td><td>"+d.pax+"</td><td>"+(d.ticket||"—")+"</td><td>"+[d.meal?"<span class='fl meal'>"+d.meal+"</span>":"",d.due>0?"<span class='fl due'>"+eur(d.due)+"</span>":"",d.cmt?"<span class='fl cmt'>"+d.cmt+"</span>":""].join(" ")+"</td><td>"+(d.inAt?"In "+d.inAt:d.ns?"No-show":"")+"</td><td><span class='tk' id='tick-"+view+"-"+d.ref+"'></span></td></tr>").join("")+"</tbody></table></div>";
+}
+function nightLists(){
+  return shell("lists","<div class='m-head'><div><div class='m-eyebrow'>Analytics</div><div class='m-title'>Night lists</div><div style='font-size:11.5px;color:#334155;font-weight:600'>One list per job. Tick guests off here instead of reprinting and highlighting. 2026-12-04 · Lanzarote.</div></div><span class='m-btn' id='btnPrintList'>Print / send this list</span></div>"+
+   "<div class='d-filt'><div><label class='m-lab' style='margin-top:0'>Date</label><div class='m-in'>04/12/2026</div></div><div><label class='m-lab' style='margin-top:0'>Island</label><div class='m-in sel'>Lanzarote</div></div><div><label class='m-lab' style='margin-top:0'>Show</label><div class='m-in sel'>All shows</div></div><div style='flex:1'><label class='m-lab' style='margin-top:0'>Search</label><div class='m-in' style='width:auto;color:#64748b'>Name, hotel, ticket, ref…</div></div></div>"+
+   "<div class='nl-chips' id='nlChips'>"+NLV.map(v=>"<span class='nl-chip' id='chip-"+v[0]+"'>"+v[1]+"<small>"+v[2]+"</small></span>").join("")+"</div>"+
+   "<p class='nl-help'>Click a list to add it. Click again to remove. Click column headers to sort — each extra click adds another sort.</p><div id='nlBody'></div>");
+}
+/* Bus board */
+const STOPS0=[
+ {id:"s1",label:"Playa Blanca · Hotel Princesa Yaiza (stop 1)",time:"18:15",bus:1},
+ {id:"s2",label:"Arrecife · Lancelot bus stop (stop 2)",time:"18:40",bus:1},
+ {id:"s3",label:"Costa Teguise · Las Cucharas (stop 3)",time:"18:55",bus:1},
+ {id:"s4",label:"Costa Teguise · Sands Beach (stop 4)",time:"19:05",bus:1},
+ {id:"s6",label:"Puerto del Carmen · Fariones (stop 6)",time:"19:10",bus:1},
+ {id:"s5",label:"Puerto del Carmen · Beatriz (stop 5)",time:"19:20",bus:1}
+];
+function busState(){return {stops:STOPS0.map(s=>s.id),times:{},moved:"",board:"",bscreen:"board",mv:{},seats2:"53",seatsSaved:53,snd:[],gmode:"both"};}
+function busBoard(){
+  const by=Object.fromEntries(STOPS0.map(s=>[s.id,s]));
+  const dirty=(S.moved||Object.keys(S.times).length)&&S.board!=="saved";
+  const changes=Object.keys(S.times).length;
+  let acts;
+  if(S.board==="confirm")acts="<span class='b-conf' id='bConf'>Save this board for Fri 4 Dec · Lanzarote"+(changes?" ("+changes+" time change"+(changes>1?"s":"")+")":"")+"? <span class='b-btn ok' id='bYes'>Yes, save this night's board</span><span class='b-btn wh'>No, keep editing</span></span>";
+  else if(S.board==="reset")acts="<span class='b-conf' id='bConf' style='border-color:#fda4af'>Throw away this night's order and times for Lanzarote and go back to the permanent bus table? <span class='b-btn' style='background:#be123c' id='bResetYes'>Yes, reset</span><span class='b-btn wh'>Cancel</span></span>";
+  else acts="<span class='b-btn"+(dirty?"":" off")+"' id='bSave'>Save this night's board</span><span class='b-btn rs' id='bReset'>Reset to permanent bus table</span>"+(dirty?"<span class='b-warn' id='bWarn'>Unsaved changes — save before sharing.</span>":"<span class='m-link' style='font-size:12px;text-decoration:underline' id='bListLink'>Print, download or send bus list</span>");
+  return "<div class='b-board' id='bBoard'><div class='b-hd'><h5>Tonight's bus</h5><span class='ar'>‹</span><span class='wh'>Fri 4 Dec</span><span class='ar'>›</span><span class='wh' style='color:#94a3b8'>·</span><span class='pl on'>Lanzarote</span><span class='pl'>Tenerife</span><span class='pl'>Gran Canaria</span><span class='wh' style='color:#94a3b8'>·</span><span class='bt' id='bBus'><span class='on'>Bus 1</span><span>Bus 2</span></span><b style='font-size:12px'>1/2</b></div>"+
+   "<div class='b-note'>THIS NIGHT ONLY. Drag or use the arrows to change the order, type a new time to change a pick-up for this night, then save. Printed, downloaded and emailed bus lists use this board. Reset puts it back to the permanent bus table.</div>"+
+   "<ol class='b-list' id='bList'>"+S.stops.map((id,i)=>{const s=by[id],t=S.times[id],ch=t&&t!==s.time;return "<li id='li-"+id+"' class='"+(S.moved===id?"moved":"")+"'><span class='no'>"+(i+1)+".</span><span class='m-in tm"+(ch?" chg":"")+"' id='tm-"+id+"'><span data-bind='t_"+id+"'></span></span>"+(ch?"<span class='was' id='was-"+id+"'>was "+s.time+" <u>undo</u></span>":"")+"<span class='lb'>"+s.label+"</span><span class='mv' id='up-"+id+"'>↑</span><span class='mv' id='dn-"+id+"'>↓</span></li>";}).join("")+"</ol>"+
+   "<div class='b-acts' id='bActs'>"+acts+"</div>"+(S.board==="saved"?"<div class='b-saved' id='bSaved'>✓ BOARD SAVED at 16:12 for Fri 4 Dec · Lanzarote. The bus list now uses this order and these times.</div>":"")+
+   "<div style='font-size:10.5px;color:#475569;margin-top:6px;text-decoration:underline'>Permanent pick-up times, guide notes and photos live in Pickup points</div></div>";
+}
+function busPage(){
+  return shell("buses","<div class='m-head'><div><div class='m-eyebrow'>Operations</div><div class='m-title'>Bus board</div><div style='font-size:11.5px;color:#334155;font-weight:600;max-width:600px'>Fri 2026-12-04 · buses ordered per night, plus the permanent pick-up timetable per island.</div></div><div style='display:flex;gap:6px;align-items:flex-end' id='bDate'><div><label class='m-lab' style='margin-top:0'>Date</label><div class='m-in'>04/12/2026</div></div><span class='m-btn'>Go</span></div></div>"+
+   "<div class='m-pills'><span class='m-pill'>All islands</span><span class='m-pill on' id='pill-Lanzarote'>Lanzarote</span><span class='m-pill'>Tenerife</span><span class='m-pill'>Gran Canaria</span><span class='m-pill on'>Running this night</span><span class='m-pill'>All buses (full timetable)</span></div>"+
+   "<div class='b-isl'><div style='display:flex;justify-content:space-between;align-items:center;gap:8px'><b style='font-size:14px'>Lanzarote</b><div class='b-load' id='bLoad'><span data-bind='busTot'></span><span class='bus'>Bus 1 · 44 on · 53 seats · 9 free · 6 stops</span><span class='bus' data-bind='bus2'></span><span style='background:#f5f3ff;color:#4c1d95'>Guide · Marco</span></div></div>"+
+   "<div class='d-filt' id='bOrder' style='flex-wrap:wrap;margin-top:8px'><div><label class='m-lab' style='margin-top:0'>Buses</label><div class='m-in' style='width:50px'>2</div></div><div><label class='m-lab' style='margin-top:0'>Seats bus 1</label><div class='m-in' style='width:70px'>53</div></div><div><label class='m-lab' style='margin-top:0'>Seats bus 2</label><div class='m-in' style='width:70px' id='bo-s2'><span data-bind='seats2'></span></div></div><div><label class='m-lab' style='margin-top:0'>Bus cost</label><div class='m-in' style='width:80px'>640.00</div></div><div><label class='m-lab' style='margin-top:0'>Guide</label><div class='m-in' style='width:100px'>Marco</div></div><div style='flex:1'><label class='m-lab' style='margin-top:0'>Notes</label><div class='m-in' style='width:auto'></div></div><span class='m-btn' id='bo-save'>Save bus</span></div><div style='margin-top:8px;font-size:11.5px;color:#64748b'>Permanent pick-up timetable for Lanzarote (stops, hotels and times) sits here.</div>"+
+   "<div id='bWrap'></div></div>");
+}
+function runSheet(){
+  return shell("lists","<div class='m-head'><div><div class='m-eyebrow'>Analytics</div><div class='m-title'>Night lists</div><div style='font-size:11.5px;color:#334155;font-weight:600'>Bus pick-ups · 2026-12-04 · Lanzarote.</div></div></div>"+
+   "<div class='nl-chips'>"+NLV.map(v=>"<span class='nl-chip"+(v[0]==="bus"?" on":"")+"'>"+v[1]+"<small>"+v[2]+"</small></span>").join("")+"</div>"+
+   "<div class='m-card'><b style='font-size:13px'>Bus pick-ups · Lanzarote · Bus 1</b><div style='font-size:11px;color:#6d28d9;font-weight:700'>Tonight's saved running order</div>"+
+   "<div class='rs-bar' id='rsBar'><span class='b-btn'>Print bus list</span><span class='b-btn'>Download PDF</span><span class='m-in' style='width:180px;color:#64748b'>guide@example.com</span><span class='b-btn'>Email bus list</span><small>Print, download and email use these bookings and the saved pickup order. Print includes pick-up photos; the PDF includes clickable map and photo links.</small></div>"+
+   "<div class='rs-bar' id='rsGuest'><span class='m-pill' id='gm-both'>Email and SMS</span><span class='m-pill' id='gm-email'>Email only</span><span class='m-pill' id='gm-sms'>SMS only</span><span class='b-btn' id='gSend'>Send to guests</span><small>Each guest gets their own stop and time as the board shows it now.</small></div>"+
+   "<div class='rs-bar' id='rsFinal'><span class='b-btn ok'>Transport finalised: send tonight's pick-up to all bus guests</span><span class='m-check' style='margin:0'><i></i>Send again to guests who already had it</span><small>WhatsApp “See you tonight” with each guest's own stop and time as saved above. Guests who already had it are skipped, so you can press it again after a late booking.</small></div>"+
+   "<table class='m-t' style='margin-top:10px'><thead><tr><th>Stop</th><th>Time</th><th>Guest</th><th>Hotel</th><th>Pax</th><th>Mobile</th><th>Send</th><th>Move stop</th></tr></thead><tbody>"+
+   [["1","18:15","Ana Lopez","Princesa Yaiza","2","+34 600 000 111","s1","MHT-1050"],["2","18:40","Daniel Jones","Hotel Lancelot","2","+44 7700 900789","s2","MHT-1046"],["3","18:55","Mia Clarke","Las Cucharas","3","+44 7700 900222","s3","MHT-1049"],["4","19:05","Sarah Example","Sands Beach Resort","3","+44 7700 900456","s4","MHT-1042"]]
+   .map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td><td>"+r[2]+"</td><td>"+r[3]+"</td><td>"+r[4]+"</td><td>"+r[5]+"</td><td><span class='tk' id='snd-"+r[7]+"'></span></td><td>"+inp("mv_"+r[7],"Move to…","mv-"+r[7],1)+"</td></tr>").join("")+"</tbody></table></div>");
+}
+function demoPage(){
+  return shell("demo","<div class='m-head'><div><div class='m-eyebrow'>Team</div><div class='m-title'>Staff training</div><div style='font-size:11.5px;color:#334155;font-weight:600'>Watch each lesson play, or step through it at your own pace. Everything shown is example data.</div></div><span class='m-btn ghost' id='dmFull'>Open full screen</span></div>"+
+   "<div class='dm-player'><div class='dm-tabs' id='dmTabs'><span class='on'><i>1</i>Create a booking</span><span><i>2</i>Amend a booking</span><span><i>3</i>Door scanner</span><span><i>4</i>Night lists</span><span><i>5</i>Tonight's bus board</span><span><i>6</i>Using Staff training</span></div>"+
+   "<div class='dm-screen' id='dmScreen'><span data-bind='dmScreen'></span></div>"+
+   "<div class='dm-cap'><span><b data-bind='dmCount'></b><br><span data-bind='dmCap'></span></span><span class='c' id='dmCtl'><span>⟲ Restart</span><span>◀</span><span class='p' id='dmPlay'><span data-bind='dmPlay'></span></span><span>▶▶</span><span>1×</span></span></div>"+
+   "<div class='dm-steps' id='dmSteps'><div class='on'>1. Start on the Dashboard and press “+ New booking”…</div><div>2. Pick the island…</div><div>3. Pick the night…</div><div>4. Choose the show…</div></div></div>");
+}
+function viewX(){
+  if(!S.door&&!S.stops&&S.dm===undefined)return {};
+  const o={};
+  if(S.door){const p=S.door.reduce((a,d)=>a+d.pax,0),inP=S.door.reduce((a,d)=>a+(d.inPax||0),0),out=S.door.filter(d=>!d.inAt&&!d.ns).reduce((a,d)=>a+d.pax,0);
+    o.doorLine=S.door.length+" bookings · "+p+" people · "+inP+" in, "+out+" still outside";o.scanLabel=S.cam?"Close camera":"📷 Scan ticket";}
+  if(S.stops){STOPS0.forEach(s=>{o["t_"+s.id]=S.times[s.id]||s.time;});const s2=S.seatsSaved,tot=53+s2;o.seats2=S.seats2;o.busTot="71 on bus · 2 buses · "+tot+" seats ordered · "+(tot-71)+" free";o.bus2="Bus 2 · 27 on · "+s2+" seats · "+(s2-27)+" free · 4 stops";}
+  if(S.mv)Object.keys(S.mv).forEach(k=>{o["mv_"+k]=S.mv[k];});
+  if(S.dm!==undefined){o.dmPlay=S.dm?"❚❚ Pause":"▶ Play";o.dmCount=S.dm?"Step 1 of 26":"Create a booking · 26 steps";o.dmCap=S.dm?"Start on the Dashboard and press “+ New booking” at the top right.":"Press Play to watch, or ▶▶ to go one step at a time.";o.dmScreen=S.dm?"▶ the lesson plays here":"Lesson screen";}
+  return o;
+}
+function refreshX(){
+  const cw=$("#camWrap",app);if(cw)cw.innerHTML=camPanel();
+  const dl=$("#doorLists",app);if(dl)dl.innerHTML=doorLists();
+  const nb=$("#nlBody",app);if(nb){nb.innerHTML=(S.lists||[]).map(nlTable).join("");NLV.forEach(v=>{const c=$("#chip-"+v[0],app);if(c)c.classList.toggle("on",S.lists.includes(v[0]));});}
+  const bw=$("#bWrap",app);if(bw)bw.innerHTML=busBoard();
+  if(S.snd){$$("[id^='snd-']",app).forEach(el=>{const on=S.snd.includes(el.id.slice(4));el.style.background=on?"#16a34a":"";el.style.borderColor=on?"#16a34a":"";el.textContent=on?"✓":"";});["both","email","sms"].forEach(m=>{const g=$("#gm-"+m,app);if(g)g.classList.toggle("on",S.gmode===m);});}
+  if(S.door||S.stops||S.dm!==undefined){const v=viewX();$$("[data-bind]",app).forEach(el=>{const k=el.dataset.bind;if(k in v)el.textContent=v[k];});}
+}
+function moveStop(id,dir){const i=S.stops.indexOf(id),j=i+dir;if(j<0||j>=S.stops.length)return;const a=S.stops.slice();[a[i],a[j]]=[a[j],a[i]];S.stops=a;S.moved=id;}
+function arrive(ref,n,at){const d=S.door.find(x=>x.ref===ref);d.inAt=at;d.inPax=n;}
+
+/* ---------- lessons ---------- */
+const L=[
+{id:"create",cat:"bookings",needs:"bookings",title:"Create a booking",mins:"About 3 minutes",
+ sub:"Taking a new booking from a partner or a guest, from the Dashboard to the saved booking reference.",
+ know:["<b>Red star = required.</b> If you miss one, the Hub stops on that field and says “This field is required”.","<b>Direct booking (no partner)?</b> You'll see “Amount paid by guest” and “Paid by: Cash / Card / Direct” instead of the deposit.","<b>Night not listed?</b> Use the “Night not listed” link under the calendar, or add the night in Shows.","<b>No email?</b> Tick “Guest has no email”. Add a mobile so the ticket can go by WhatsApp."],
+ start(){S=freshState();app.innerHTML=dashboard();},
+ steps:[
+  {at:"#btnNew",act:"click",t:"Start on the Dashboard and press “+ New booking” at the top right.",tip:"On a phone, use the round pink + button at the bottom of the screen.",run(){app.innerHTML=newBooking();refresh();}},
+  {at:"#f-island",act:"pick",opts:["All islands","Lanzarote","Tenerife","Gran Canaria"],val:"Lanzarote",t:"Pick the island the guest is going to see the show on.",run(){S.island="Lanzarote";}},
+  {at:"#cal-4",act:"click",t:"Pick the night. Purple dates are nights a show runs, so tap one of those (here Friday 4 December).",tip:"You can also use the Date drop-down above the calendar.",run(){S.date="2026-12-04";}},
+  {at:"#f-show",act:"pick",opts:["Select a show",SHOW],val:SHOW,t:"Choose the show. Only shows running that night are listed, with the adult and child price.",run(){S.show=SHOW;}},
+  {at:"#f-ticket",act:"look",t:"Leave Ticket type on “Standard ticket” unless the guest bought a special ticket (for example a VIP package)."},
+  {at:"#adults-plus",act:"click",t:"Set how many people. Press + for each adult…",run(){S.adults=1;}},
+  {at:"#adults-plus",act:"click",t:"…two adults…",run(){S.adults=2;}},
+  {at:"#children-plus",act:"click",t:"…and one child. Infants go in the third box (they're free).",run(){S.children=1;}},
+  {at:"#f-partner",act:"type",text:"Sunsh",t:"Type the first letters of the partner who sold the booking, then pick it from the list.",run(){S.partner="Sunsh";}},
+  {at:"#f-partner",act:"pick",opts:["Sunshine Excursions (Lanzarote)","Sunshine Holidays UK"],val:"Sunshine Excursions (Lanzarote)",t:"Pick the right partner. Their commission and deposit come through automatically.",run(){S.partner="Sunshine Excursions (Lanzarote)";S.billing="Deposit — collect 20% now";}},
+  {at:"#f-price",act:"look",t:"Check the price box: ticket total, the partner's commission and the deposit to collect. It updates as you change people or extras."},
+  {at:"#f-name",act:"type",text:"Sarah Example",t:"Now the guest. Type the lead booking name.",run(){S.name="Sarah Example";}},
+  {at:"#f-mobile",act:"type",text:"7700 900456",t:"Choose the country code and type the mobile. You don't need the leading 0 – the Hub drops it for you.",run(){S.mobile="7700 900456";}},
+  {at:"#f-email",act:"type",text:"sarah@example.com",t:"Type the guest's email. If they don't have one, tick “Guest has no email”.",run(){S.email="sarah@example.com";}},
+  {at:"#chkTicket",act:"look",t:"“Send the guest their ticket” is ticked for you. When you confirm, the guest gets their ticket with a QR code and pick-up details by email and WhatsApp.",tip:"Untick it if you don't want anything sent to the guest yet."},
+  {at:"#f-diet",act:"look",t:"Dietary requirements must be answered Yes or No for every booking."},
+  {at:"#yn-yes",act:"click",t:"This guest has one, so press Yes…",run(){S.diet=true;}},
+  {at:"#f-dietnotes",act:"type",text:"1x gluten free",t:"…and type the details. These show on the Special meals list for the kitchen.",run(){S.dietNotes="1x gluten free";}},
+  {at:"#f-hotel",act:"type",text:"Sands",t:"Pick-up: type the hotel name.",run(){S.hotel="Sands";}},
+  {at:"#f-hotel",act:"pick",opts:["Sands Beach Resort","Sands Apartments (Puerto del Carmen)"],val:"Sands Beach Resort",t:"Pick the hotel from the list.",run(){S.hotel="Sands Beach Resort";}},
+  {at:"#f-stop",act:"look",t:"The pick-up point fills in from the hotel. You only change it if the guest wants a different stop.",tip:"For a private transfer or a guest making their own way, change “Getting there”."},
+  {at:"#f-times",act:"look",t:"Pick-up time and show start time are shown here, ready to read out to the guest."},
+  {at:"#f-ticketno",act:"type",text:"GYG-48213",t:"If the partner gave a ticket or voucher number, type it in “Supplier ticket #”. This helps when they invoice.",run(){S.ticketNo="GYG-48213";}},
+  {at:"#f-summary",act:"look",t:"Check the Booking summary on the left: show, date, people, pick-up and notes. Everything should match what the guest asked for."},
+  {at:"#btnConfirm",act:"click",t:"Press “Confirm booking”.",run(){app.innerHTML=savedPanel();}},
+  {at:"#savedCard",act:"look",t:"Done! Read the booking reference, date, pick-up stop and time back to the guest or partner.",tip:"From here you can take another booking, print the confirmation or go back to the bookings list."}
+ ]},
+{id:"amend",cat:"bookings",needs:"bookings",title:"Amend a booking",mins:"About 3 minutes",
+ sub:"Finding a booking, changing the people, date or hotel, taking a payment, re-sending the ticket and cancelling.",
+ know:["<b>Every change is saved in History</b> with who did it and when.","<b>Locked booking?</b> If it's already on an invoice, people, show, partner and transport are locked. Void the invoice first; comments still save.","<b>Guest messages:</b> untick “send them the updated booking” before saving if you don't want the guest told about this change.","<b>Can't find it?</b> Press “All dates” – the search then looks at every booking, not just the next 7 days."],
+ start(){S=freshState({island:"Lanzarote",date:"2026-12-04",show:SHOW,adults:2,children:1,partner:"Sunshine Excursions (Lanzarote)",billing:"Deposit — collect 20% now",name:"Sarah Example",mobile:"7700 900456",email:"sarah@example.com",diet:true,dietNotes:"1x gluten free",hotel:"Sands Beach Resort",ticketNo:"GYG-48213",paid:24.6,payments:[["17/11/2026 10:12 · Card · Ruth","€24.60"]],history:[["17/11/2026 10:12","Ruth","Booking created"]]});app.innerHTML=dashboard();},
+ steps:[
+  {at:"#nav-bookings",act:"click",t:"Open “Bookings” in the menu on the left.",run(){app.innerHTML=bookingsList();refresh();}},
+  {at:"#f-search",act:"type",text:"Sarah",t:"Type the guest's name, booking reference, partner, hotel or email in the search box.",tip:"The list shows the next 7 days. Press “All dates” to search every booking.",run(){S.q="Sarah";$$("#rows tr",app).forEach(tr=>{tr.hidden=!tr.dataset.name.includes("sarah");});}},
+  {at:"#ref-MHT-1042",act:"click",t:"Click the booking reference to open it.",run(){app.innerHTML=bookingPage();refresh();}},
+  {at:"#paybox",act:"look",t:"At the top you can see the money: total, deposit, what's been paid and the outstanding balance."},
+  {at:"#f-island",act:"look",t:"Below that is the same form you used to create the booking, filled in. Change anything you need."},
+  {at:"#adults-plus",act:"click",t:"Example: the guest wants to add a friend. Press + to go from 2 to 3 adults. The price updates straight away.",run(){S.adults=3;}},
+  {at:"#cal-8",act:"click",t:"They also want to move to Tuesday 8 December. Tap the new purple night.",run(){S.date="2026-12-08";}},
+  {at:"#f-hotel",act:"type",text:"Lancelot",t:"And they've changed hotel. Type the new hotel…",run(){S.hotel="Lancelot";}},
+  {at:"#f-hotel",act:"pick",opts:["Hotel Lancelot"],val:"Hotel Lancelot",t:"…and pick it. The pick-up stop and time change to match.",run(){S.hotel="Hotel Lancelot";}},
+  {at:"#f-times",act:"look",t:"Check the new pick-up time so you can tell the guest."},
+  {at:"#chkUpdate",act:"look",t:"This box is ticked for you: the guest is sent their updated booking by email and WhatsApp when you save.",tip:"Untick it if you don't want the guest messaged about this change."},
+  {at:"#btnConfirm",act:"click",t:"Press “Update booking”.",run(){S.saved=true;S.history.unshift(["17/11/2026 15:40","Ruth","Adults 2 → 3 · Date Fri 4 Dec 2026 → Tue 8 Dec 2026 · Hotel Sands Beach Resort → Hotel Lancelot"]);S.newHist=true;$("#main",app).scrollTo({top:0,behavior:reduce?"auto":"smooth"});}},
+  {at:"#okSaved",act:"look",t:"“Saved.” shows at the top. The night lists and bus board now use the new details."},
+  {at:"#hist",act:"look",t:"Scroll to History at the bottom to see the change: who made it, when, and what changed from what."},
+  {at:"#btnAddPay",act:"click",t:"Taking money? Press “Add payment” next to the outstanding balance.",run(){const d=document.createElement("div");d.className="m-modal";d.id="modal";d.innerHTML="<div><h4>Add payment · MHT-1042</h4><label class='m-lab'>Amount (€)</label><div class='m-in' id='payAmt'>"+view().outstanding.replace("€","")+"</div><label class='m-lab'>Paid by</label><div class='m-yn' id='payBy'><span id='pm-cash'>Cash</span><span id='pm-card'>Card</span><span id='pm-direct'>Direct</span></div><div class='m-note' style='margin-top:6px'>Direct = PayPal or Stripe.</div><div style='display:flex;gap:8px;justify-content:flex-end;margin-top:12px'><span class='m-btn ghost'>Cancel</span><span class='m-btn' id='payGo'>Add payment</span></div></div>";const mn=$("#main",app);mn.appendChild(d);Object.assign(d.style,{top:mn.scrollTop+"px",bottom:"auto",height:mn.clientHeight+"px"});}},
+  {at:"#payAmt",act:"look",t:"The amount is filled in with what's still owed. Change it if the guest is only paying part."},
+  {at:"#pm-cash",act:"click",t:"Choose how they paid: Cash, Card or Direct.",run(){$("#pm-cash",app).classList.add("on");}},
+  {at:"#payGo",act:"click",t:"Press “Add payment”.",run(){const v=view();S.payments.push(["17/11/2026 15:42 · Cash · Ruth",v.outstanding]);S.paid=+(S.paid+v.outRaw).toFixed(2);const m=$("#modal",app);if(m)m.remove();}},
+  {at:"#paybox",act:"look",t:"The balance now says “Paid in full” and the payment is listed underneath."},
+  {at:"#btnSendTicket",act:"look",t:"Need to send the ticket again? Press “Send ticket to guest”. It goes by email and text to whatever is on the booking."},
+  {at:"#f-cancel",act:"type",text:"Guest cancelled",t:"To cancel a booking, type the reason here…",run(){S.cancelReason="Guest cancelled";}},
+  {at:"#btnCancelBooking",act:"look",t:"…then press “Cancel booking”. Only do this when the guest has really cancelled: it comes off the night lists and the bus.",tip:"If the booking is already on a partner invoice, void the invoice first."}
+ ]},
+{id:"door",cat:"night",needs:"door",title:"Door scanner",mins:"About 3 minutes",
+ sub:"Checking guests in on the night: scanning the ticket QR, tapping people in by hand, taking money at the door and marking no-shows.",
+ know:["<b>Works best on an Android phone or tablet.</b> On an iPhone the camera scanner may not open: tap guests in by hand or paste the ticket link instead.","<b>Coloured tags:</b> amber = special meal, red = money still to pay, purple = a comment from the office.","<b>Invoice bookings</b> (partner pays by invoice) don't show Paid cash or Paid on card.","<b>Pressed the wrong thing?</b> Every card has Undo."],
+ start(){S=freshState(doorState());app.innerHTML=dashboard();},
+ steps:[
+  {at:"#nav-door",act:"click",t:"Open “Door” in the menu on the left. It opens on tonight's show.",run(){app.innerHTML=doorPage();}},
+  {at:"#d-filt",act:"look",t:"Check the date, island and show. Change them and press Go if you're doing a different show."},
+  {at:"#d-line",act:"look",t:"This line counts tonight's bookings and people, who's in and who's still outside. It updates every time you check someone in."},
+  {at:"#sec-wait",act:"look",t:"Everyone still to arrive is under Waiting, sorted by surname, with their hotel, stop and pick-up time."},
+  {at:"#fl-MHT-1042",act:"look",t:"Watch the coloured tags: amber = special meal, red = money still to pay, purple = a comment from the office."},
+  {at:"#btnScan",act:"click",t:"Guest at the door with their ticket? Press “Scan ticket”. The button stays at the top as you scroll.",run(){S.cam=true;}},
+  {at:"#camView",act:"look",then:"#scanCard",t:"Point the camera at the QR code on the guest's phone or printed ticket.",tip:"Camera blocked? Allow camera access, or paste the ticket link in the box underneath.",run(){S.scan={ref:"MHT-1042",n:3};}},
+  {at:"#scanCard",act:"look",t:"Their booking pops up: name, reference, how many are booked and anything still to pay."},
+  {at:"#scanCount",act:"look",t:"Use − and + to set how many actually turned up. Here all 3 are here."},
+  {at:"#scanGo",act:"click",then:"#dc-MHT-1042",t:"Press “Confirm 3 in”.",run(){arrive("MHT-1042",3,"20:34");S.scan=null;S.cam=false;}},
+  {at:"#dc-MHT-1042",act:"look",t:"Sarah's card moves to Arrived: in at 20:34, 3 of 3."},
+  {at:"#dcash-MHT-1042",act:"click",then:"#dc-MHT-1042",t:"She still owed €29.40 and pays in cash, so press “Paid cash”.",tip:"Card payment? Press “Paid on card” instead.",run(){const d=S.door.find(x=>x.ref==="MHT-1042");d.due=0;d.paidHow="cash";}},
+  {at:"#dc-MHT-1042",act:"look",t:"The red tag goes and the card says paid cash at the door. That shows on the Door night list for cashing up."},
+  {at:"#dshow-MHT-1046",act:"look",t:"No QR? Tap them in by hand. Find their card and check the number next to “Showed”…"},
+  {at:"#dall-MHT-1046",act:"click",then:"#dc-MHT-1046",t:"…then press “All in”. If only some came, change the number and press “Mark”.",run(){arrive("MHT-1046",2,"20:36");}},
+  {at:"#dcard-MHT-1046",act:"click",then:"#dc-MHT-1046",t:"Daniel pays his €78.40 by card, so press “Paid on card”.",run(){const d=S.door.find(x=>x.ref==="MHT-1046");d.due=0;d.paidHow="card";}},
+  {at:"#dnone-MHT-1047",act:"click",then:"#dc-MHT-1047",t:"Show's started and someone never came? Press “None” on their card.",run(){S.door.find(x=>x.ref==="MHT-1047").ns=true;}},
+  {at:"#dc-MHT-1047",act:"look",t:"They move to No-show. The office then picks “Charge anyway” (the partner still pays) or “Write off”.",tip:"“Ticket photo” lets you add the partner's ticket as proof."}
+ ]},
+{id:"lists",cat:"night",needs:"lists",title:"Night lists",mins:"About 2 minutes",
+ sub:"The office list, special meals for the kitchen and the door list for the night, ticked off on screen instead of printed and highlighted.",
+ know:["<b>Lists stack up.</b> Click a list to add it under the others, click it again to take it away.","<b>Sorting:</b> click a column header to sort. Each extra click adds another sort.","<b>Bus pick-ups</b> is covered in the “Tonight's bus board” lesson."],
+ start(){S=freshState(doorState());arrive("MHT-1042",3,"20:34");arrive("MHT-1039",4,"20:31");Object.assign(S.door[0],{due:0,paidHow:"cash"});app.innerHTML=dashboard();},
+ steps:[
+  {at:"#nav-lists",act:"click",t:"Open “Night lists” in the menu on the left.",run(){app.innerHTML=nightLists();}},
+  {at:"#nlChips",act:"look",t:"There's one list per job: Office list, Bus pick-ups, Special meals and Door. Pick the date, island and show above them first."},
+  {at:"#chip-office",act:"click",t:"Click “Office list”.",run(){S.lists=["office"];}},
+  {at:"#tbl-office",act:"look",t:"Every booking for the night: reference, guest, hotel, people, ticket number, diet and flags, and whether they're in."},
+  {at:"#tick-office-MHT-1046",act:"click",t:"Tick guests off right here as you go. No more printing and highlighting.",run(){S.ticks.push("MHT-1046office");}},
+  {at:"#chip-meals",act:"click",t:"Click “Special meals” to add the kitchen's list underneath.",run(){S.lists=["office","meals"];}},
+  {at:"#btnChefs",act:"look",t:"“Send to the chefs” emails the special meals to the kitchen. “Print meals PDF” prints it."},
+  {at:"#chip-door",act:"click",t:"Click “Door” for who's arrived and who paid cash or card at the door. Handy for cashing up.",run(){S.lists=["office","meals","door"];}},
+  {at:"#chip-office",act:"click",t:"Click a list again to remove it.",run(){S.lists=["meals","door"];}},
+  {at:"#btnPrintList",act:"look",t:"“Print / send this list” at the top prints whatever lists are showing."}
+ ]},
+{id:"bus",cat:"buses",needs:"buses",title:"Tonight's bus board",mins:"About 4 minutes",
+ sub:"Seats ordered, moving stops around, changing pick-up times for one night, sending the bus list, and telling guests by WhatsApp, email or text.",
+ know:["<b>This night only.</b> Changes on the yellow board don't touch the permanent timetable. To change a stop for good, use Pickup points.","<b>Save before you share.</b> Printed, downloaded and emailed bus lists use the saved board.","<b>Two coaches?</b> Use the Bus 1 / Bus 2 buttons to see each coach's stops.","<b>Seat counts:</b> amber means nearly full, red means over."],
+ start(){S=freshState(busState());app.innerHTML=dashboard();},
+ steps:[
+  {at:"#nav-buses",act:"click",t:"Open “Bus board” in the menu on the left.",run(){app.innerHTML=busPage();}},
+  {at:"#bDate",act:"look",t:"It opens on tonight. For another night, change the date and press Go, or use ‹ › on the yellow board."},
+  {at:"#pill-Lanzarote",act:"click",t:"Pick the island."},
+  {at:"#bLoad",act:"look",t:"This shows how many are on the bus, how many coaches, seats ordered and seats free, for each bus, plus the guide."},
+  {at:"#bOrder",act:"look",t:"Under it is the bus order for the night: how many buses, the seats on each, the cost and the guide."},
+  {at:"#bo-s2",act:"type",text:"35",t:"The coach company is sending a smaller second coach. Type the seats for Bus 2: 35.",run(){S.seats2="35";}},
+  {at:"#bo-save",act:"click",then:"#bLoad",t:"Press “Save bus”.",run(){S.seatsSaved=35;}},
+  {at:"#bLoad",act:"look",t:"The seat counts update straight away: Bus 2 now has 35 seats, 8 free. Amber means nearly full, red means over."},
+  {at:"#bBoard",act:"look",t:"The yellow box is tonight's bus. Anything you change here is for THIS NIGHT ONLY."},
+  {at:"#bBus",act:"look",t:"Two coaches tonight? Switch between Bus 1 and Bus 2 to see each coach's stops."},
+  {at:"#bList",act:"look",t:"The stops are in running order, numbered 1, 2, 3…, each with its pick-up time."},
+  {at:"#up-s5",act:"click",t:"The driver wants to do Beatriz before Fariones tonight. Press ↑ on Beatriz to move it one place earlier.",tip:"You can also drag a stop up or down.",run(){moveStop("s5",-1);}},
+  {at:"#tm-s6",act:"type",text:"19:25",t:"Fariones is now later, so type its new pick-up time in the box: 19:25.",run(){S.times.s6="19:25";}},
+  {at:"#was-s6",act:"look",t:"Changed times go red and show what they were, with “undo” if you change your mind."},
+  {at:"#bWarn",act:"look",t:"“Unsaved changes — save before sharing.” Nothing is saved yet."},
+  {at:"#bSave",act:"click",then:"#bConf",t:"Press “Save this night's board”.",run(){S.board="confirm";}},
+  {at:"#bYes",act:"click",then:"#bSaved",t:"Check the night, island and number of time changes, then press “Yes, save this night's board”.",run(){S.board="saved";S.moved="";}},
+  {at:"#bSaved",act:"look",t:"Green means saved. The bus list for that night now uses this order and these times."},
+  {at:"#bListLink",act:"click",then:"#rsBar",t:"Press “Print, download or send bus list”.",run(){app.innerHTML=runSheet();}},
+  {at:"#rsBar",act:"look",t:"Print the bus list, download the PDF, or type the guide's email and press “Email bus list”."},
+  {at:"#mv-MHT-1046",act:"pick",opts:["Arrecife · Lancelot bus stop (stop 2)","Costa Teguise · Las Cucharas (stop 3)","Costa Teguise · Sands Beach (stop 4)"],val:"Costa Teguise · Las Cucharas (stop 3)",t:"A guest needs a different stop tonight? Use “Move stop” on their row.",run(){S.mv["MHT-1046"]="Costa Teguise · Las Cucharas (stop 3)";}},
+  {at:"#snd-MHT-1046",act:"click",t:"To message only some guests, for example the one you just moved, tick them in the Send column…",run(){S.snd.push("MHT-1046");}},
+  {at:"#gm-email",act:"click",t:"…choose Email and SMS, Email only or SMS only…",run(){S.gmode="email";}},
+  {at:"#gSend",act:"look",t:"…and press “Send to guests”. Each ticked guest gets their own stop and time as the board shows it now."},
+  {at:"#rsFinal",act:"look",t:"When transport is final, “Transport finalised” WhatsApps every bus guest their own stop and time.",tip:"It asks you to confirm first, and skips guests who already had it, so you can press it again after a late booking."},
+  {at:"#nav-buses",act:"click",t:"Back on the Bus board…",run(){app.innerHTML=busPage();}},
+  {at:"#bReset",act:"look",t:"…“Reset to permanent bus table” throws away this night's order and times. It asks you first."}
+ ]},
+{id:"demo",cat:"start",title:"Using Staff training",mins:"About 1 minute",
+ sub:"Where to find these lessons in the Hub and how to use the player.",
+ know:["<b>Everything is example data.</b> Watching a lesson never changes a real booking or messages a guest.","<b>You see the lessons for your job.</b> Someone who only does the door sees the door lessons; the office sees bus board too.","<b>Keyboard:</b> Space plays or pauses, the arrow keys go back or forward one step."],
+ start(){S=freshState({dm:false});app.innerHTML=dashboard();},
+ steps:[
+  {at:"#nav-demo",act:"click",t:"Open “Staff training” under TEAM in the menu on the left.",run(){app.innerHTML=demoPage();}},
+  {at:"#dmTabs",act:"look",t:"Each lesson has a tab. You only see the lessons for the pages you use."},
+  {at:"#dmPlay",act:"click",t:"Press Play. The pink ring and the pointer show where to click, and the caption says what to do.",run(){S.dm=true;}},
+  {at:"#dmCtl",act:"look",t:"Pause any time. ◀ and ▶▶ go back or forward one step, ⟲ starts again, and 1× changes the speed."},
+  {at:"#dmSteps",act:"look",t:"Every step is written out underneath. Click one to jump straight to it."},
+  {at:"#dmFull",act:"look",t:"“Open full screen” opens the lessons on their own, handy on a phone or a big screen."}
+ ]}
+
+];
+
+/* Each staff member sees only the lessons for pages they can use: the Hub's Staff training tab passes ?see=bookings,door,… */
+(function(){let see=null;try{see=new URLSearchParams(location.search).get("see");}catch(e){}if(see===null)return;const ok=see.split(",");for(let i=L.length-1;i>=0;i--)if(L[i].needs&&!ok.includes(L[i].needs))L.splice(i,1);})();
+
+/* ---------- player engine ---------- */
+let lesson=0, step=-1, playing=false, runId=0, speed=1;
+const SPEEDS=[1,1.5,0.75];
+const wait=(ms,id)=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,60):ms/speed)).then(()=>id===runId);
+function rel(el){const s=stage.getBoundingClientRect(),r=el.getBoundingClientRect();return{x:(r.left-s.left)/K,y:(r.top-s.top)/K,w:r.width/K,h:r.height/K};}
+function scrollTo(el,smooth){const main=$("#main",app);if(!main||!main.contains(el))return;const mr=main.getBoundingClientRect(),r=el.getBoundingClientRect();const top=(r.top-mr.top)/K,bot=top+r.height/K,vh=main.clientHeight;if(top<40||bot>vh-30){main.scrollTo({top:Math.max(0,main.scrollTop+top-Math.max(60,(vh-r.height/K)/2.4)),behavior:smooth&&!reduce?"smooth":"auto"});}}
+function place(el,animate){if(!el){ring.classList.remove("on");return;}const p=rel(el);ring.style.transition=animate?"":"none";Object.assign(ring.style,{left:(p.x-6)+"px",top:(p.y-6)+"px",width:(p.w+12)+"px",height:(p.h+12)+"px"});ring.classList.add("on");cur.style.transition=animate?"":"none";cur.style.left=(p.x+Math.min(p.w*0.6,p.w-10))+"px";cur.style.top=(p.y+p.h*0.55)+"px";void cur.offsetWidth;ring.style.transition="";cur.style.transition="";}
+function click(){cur.classList.remove("click");void cur.offsetWidth;cur.classList.add("click");}
+function apply(st){if(st.run)st.run();refresh();}
+async function animateStep(st,id){
+  const el=st.at&&$(st.at,app);
+  if(el){scrollTo(el,true);if(!await wait(450,id))return false;place(el,true);if(!await wait(800,id))return false;}
+  if(st.act==="click"){click();if(!await wait(250,id))return false;apply(st);}
+  else if(st.act==="type"){click();const box=el;box.classList.add("typing");const span=box.querySelector("[data-bind]");const startTxt=st.text.startsWith(span.textContent)&&span.textContent?"":"";span.textContent=startTxt;for(let i=1;i<=st.text.length;i++){span.textContent=st.text.slice(0,i);if(!await wait(70,id)){box.classList.remove("typing");return false;}}box.classList.remove("typing");apply(st);}
+  else if(st.act==="pick"){click();const p=rel(el);pop.innerHTML=st.opts.map(o=>"<div>"+o+"</div>").join("");Object.assign(pop.style,{left:p.x+"px",top:(p.y+p.h+4)+"px",display:"block",minWidth:p.w+"px"});
+    if(!await wait(500,id)){pop.style.display="none";return false;}const idx=st.opts.indexOf(st.val),o=pop.children[idx];const op=rel(o);cur.style.left=(op.x+40)+"px";cur.style.top=(op.y+op.h/2)+"px";o.classList.add("hi");if(!await wait(700,id)){pop.style.display="none";return false;}click();if(!await wait(200,id)){pop.style.display="none";return false;}pop.style.display="none";apply(st);}
+  else apply(st);
+  const after=(st.then&&$(st.then,app))||(st.at&&$(st.at,app));if(after){place(after,true);}else ring.classList.remove("on");
+  return true;
+}
+function caption(){
+  const Ls=L[lesson],n=Ls.steps.length,st=Ls.steps[step];
+  $("#capCount").textContent=step<0?Ls.title+" · "+n+" steps":"Step "+(step+1)+" of "+n;
+  $("#capText").textContent=step<0?"Press Play to watch, or ▶▶ to go one step at a time.":st.t;
+  $("#capTip").textContent=step<0?"":(st.tip||"");
+  $("#bar").style.width=((step+1)/n*100)+"%";
+  $$("#wSteps li").forEach((li,i)=>li.classList.toggle("on",i===step));
+}
+function rebuild(upTo){
+  pop.style.display="none";$("#endcard").classList.remove("on");
+  L[lesson].start();refresh();
+  for(let i=0;i<upTo;i++)apply(L[lesson].steps[i]);
+  const prev=upTo>0&&L[lesson].steps[upTo-1];const el=prev&&((prev.then&&$(prev.then,app))||(prev.at&&$(prev.at,app)));
+  if(el){scrollTo(el,false);place(el,false);}else{ring.classList.remove("on");}if(!el&&upTo===0){cur.style.transition="none";cur.style.left="640px";cur.style.top="420px";}
+}
+async function go(i,animate){
+  const id=++runId;const Ls=L[lesson];
+  if(i<0){step=-1;rebuild(0);caption();return;}
+  if(i>=Ls.steps.length){finish();return;}
+  if(i!==step+1||!animate){rebuild(i);}
+  step=i;caption();
+  if(!animate){apply(Ls.steps[i]);const el=(Ls.steps[i].then&&$(Ls.steps[i].then,app))||(Ls.steps[i].at&&$(Ls.steps[i].at,app));if(el){scrollTo(el,false);place(el,false);}else ring.classList.remove("on");return;}
+  const ok=await animateStep(Ls.steps[i],id);
+  if(!ok||!playing)return;
+  const read=Math.max(2200,(Ls.steps[i].t.length+(Ls.steps[i].tip||"").length)*42);
+  if(!await wait(read,id))return;
+  if(playing)go(step+1,true);
+}
+function finish(){playing=false;setPlay();ring.classList.remove("on");const nx=L[lesson+1];$("#endText").textContent="You've finished “"+L[lesson].title+"”.";$("#endNext").hidden=!nx;if(nx)$("#endNext").textContent="Next: "+nx.title;$("#endcard").classList.add("on");$("#bar").style.width="100%";}
+function setPlay(){$("#bPlay").textContent=playing?"❚❚ Pause":"▶ Play";}
+function togglePlay(){if($("#endcard").classList.contains("on")){restart(true);return;}playing=!playing;setPlay();if(playing)go(step+1,true);else runId++;}
+function restart(play){playing=!!play;setPlay();go(-1);if(play)go(0,true);}
+function next(){playing=false;setPlay();runId++;if(step+1>=L[lesson].steps.length){finish();return;}go(step+1,true);}
+function prev(){playing=false;setPlay();runId++;if(step<=0){go(-1);return;}go(step-1,false);}
+function jump(i){playing=false;setPlay();runId++;go(i,false);}
+function openLesson(i,play){lesson=i;$("#home").hidden=true;$("#lessonView").hidden=false;$("header.top .safe").hidden=false;fit();const c=CATS.find(x=>x[0]===L[i].cat);$("#crumbTxt").innerHTML=(c?c[1]+" · ":"")+"<b>"+L[i].title+"</b>";try{history.replaceState(null,"","#"+L[i].id);}catch(e){}
+  $$(".ltab").forEach((b,j)=>b.setAttribute("aria-current",j===i?"true":"false"));
+  $("#wTitle").textContent=L[i].title;$("#wSub").textContent=L[i].sub;
+  $("#wSteps").innerHTML=L[i].steps.map((s,j)=>"<li><button data-j='"+j+"'><span>"+s.t+(s.tip?"<span class='tip'>"+s.tip+"</span>":"")+"</span></button></li>").join("");
+  $("#goodToKnow").innerHTML="<h3>Good to know</h3><ul>"+L[i].know.map(k=>"<li>"+k+"</li>").join("")+"</ul>";
+  restart(play);
+}
+const CATS=[["start","Getting started","How these lessons work."],["bookings","Bookings","Taking a new booking and changing one."],["night","On the night","Checking guests in at the door and the night lists."],["buses","Buses","Tonight's coaches: seats, running order, pick-up times and telling the guests."]];
+function renderHome(){$("#home").innerHTML=CATS.map(c=>{const ls=L.map((l,i)=>[l,i]).filter(x=>x[0].cat===c[0]);if(!ls.length)return "";return "<section class='cat'><h2>"+c[1]+"</h2><p>"+c[2]+"</p><div class='cards'>"+ls.map(x=>"<button class='lcard' data-i='"+x[1]+"'><b>"+x[0].title+"</b><span>"+x[0].sub+"</span><small><span>"+x[0].mins+" · "+x[0].steps.length+" steps</span>Watch ▶</small></button>").join("")+"</div></section>";}).join("");}
+function showHome(){playing=false;setPlay();runId++;$("#lessonView").hidden=true;$("#home").hidden=false;$("header.top .safe").hidden=true;try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}window.scrollTo(0,0);}
+$("#home").addEventListener("click",e=>{const b=e.target.closest(".lcard[data-i]");if(b)openLesson(+b.dataset.i,false);});
+$("#bHome").onclick=showHome;
+$("#wSteps").addEventListener("click",e=>{const b=e.target.closest("button[data-j]");if(b){jump(+b.dataset.j);wrapEl.scrollIntoView({behavior:reduce?"auto":"smooth",block:"nearest"});}});
+$("#bPlay").onclick=togglePlay;$("#bNext").onclick=next;$("#bPrev").onclick=prev;$("#bRestart").onclick=()=>restart(false);
+$("#bSpeed").onclick=()=>{speed=SPEEDS[(SPEEDS.indexOf(speed)+1)%SPEEDS.length];$("#bSpeed").textContent=speed+"×";};
+$("#endAgain").onclick=()=>restart(true);$("#endNext").onclick=()=>openLesson(lesson+1,true);
+document.addEventListener("keydown",e=>{if(e.target.closest("input,textarea,select,button")&&e.key===" ")return;if($("#lessonView").hidden)return;if(e.key===" "){e.preventDefault();togglePlay();}else if(e.key==="ArrowRight")next();else if(e.key==="ArrowLeft")prev();});
+window.addEventListener("resize",()=>{const st=L[lesson].steps[step];const el=st&&st.at&&$(st.at,app);if(el)place(el,false);});
+renderHome();
+const h=(location.hash||"").slice(1);const start=L.findIndex(l=>l.id===h);
+if(start>=0)openLesson(start,false);else showHome();
+window.addEventListener("hashchange",()=>{const k=L.findIndex(l=>l.id===location.hash.slice(1));if(k>=0&&k!==lesson)openLesson(k,false);});
+})();
+</script>
+
+</body>
+</html>
