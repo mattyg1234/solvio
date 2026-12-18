@@ -132,9 +132,9 @@ export async function saveNightMoniesAction(formData: FormData): Promise<void> {
   back({ message: intent === "complete" ? "completed" : "saved" });
 }
 
-/** Office and up: unlock a completed sheet for a correction. The old figures stay in history. */
+/** Monies sheets access (Joel's chosen people): unlock a completed sheet for a correction. The old figures stay in history. */
 export async function reopenNightMoniesAction(formData: FormData): Promise<void> {
-  const ctx = await requireShowOpsAction("office", ["reports"]);
+  const ctx = await requireShowOpsAction("booker", ["monies"]);
   const { show_date, island } = readNight(formData, ctx);
   const who = await staffName(ctx);
   const now = new Date().toISOString();

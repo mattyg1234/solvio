@@ -99,6 +99,19 @@ export type NightMoniesRow = NightMoniesManual & {
 export const NIGHT_MONIES_SELECT =
   "id,island,show_date,status,reception_cash,reception_card,cash_paid_out,actual_cash,actual_card,door_snapshot,completed_by_name,completed_at,updated_by_name,updated_at,history";
 
+/**
+ * Door staff can open tonight's and last night's sheet (to finish and print it).
+ * Older sheets are for people with the Monies sheets page (Directors, Superadmins
+ * and whoever Joel ticks in Settings).
+ */
+export function nightMoniesDoorCanOpen(showDate: string, todayCanary: string): boolean {
+  const today = new Date(`${todayCanary}T12:00:00Z`).getTime();
+  const night = new Date(`${showDate}T12:00:00Z`).getTime();
+  if (!Number.isFinite(today) || !Number.isFinite(night)) return false;
+  const days = Math.round((today - night) / 86_400_000);
+  return days >= 0 && days <= 1;
+}
+
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);

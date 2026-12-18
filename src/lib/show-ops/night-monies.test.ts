@@ -108,3 +108,21 @@ test("PDF builds, including a long Door list over two pages", async () => {
   });
   assert.equal(Buffer.from(bytes.slice(0, 5)).toString(), "%PDF-");
 });
+
+test("door staff open tonight's and last night's sheet only", async () => {
+  const { nightMoniesDoorCanOpen } = await import("@/lib/show-ops/night-monies");
+  assert.equal(nightMoniesDoorCanOpen("2027-01-02", "2027-01-02"), true);
+  assert.equal(nightMoniesDoorCanOpen("2027-01-01", "2027-01-02"), true);
+  assert.equal(nightMoniesDoorCanOpen("2026-12-31", "2027-01-02"), false);
+  assert.equal(nightMoniesDoorCanOpen("2027-01-03", "2027-01-02"), false);
+});
+
+test("Monies sheets is only for Directors and Superadmins unless ticked", async () => {
+  const { canSeeShowOpsPage } = await import("@/lib/show-ops/nav");
+  assert.equal(canSeeShowOpsPage("owner", null, "monies"), true);
+  assert.equal(canSeeShowOpsPage("admin", null, "monies"), true);
+  for (const role of ["booker", "office", "finance"]) {
+    assert.equal(canSeeShowOpsPage(role, null, "monies"), false, role);
+  }
+  assert.equal(canSeeShowOpsPage("finance", ["reports", "monies"], "monies"), true);
+});

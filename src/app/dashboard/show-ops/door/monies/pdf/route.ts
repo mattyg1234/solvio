@@ -1,10 +1,12 @@
 import { requireShowOpsEnabled } from "@/lib/show-ops/access";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
+import { isoDateInTimeZone } from "@/lib/show-ops/digest";
 import { islandAllowed } from "@/lib/show-ops/island-access";
 import { canSeeShowOpsPage } from "@/lib/show-ops/nav";
 import {
   loadNightMoniesDoor,
   NIGHT_MONIES_SELECT,
+  nightMoniesDoorCanOpen,
   nightMoniesManualFrom,
   nightMoniesTotals,
   type NightMoniesRow,
@@ -32,14 +34,19 @@ async function fetchLogo(url: string | null | undefined): Promise<{ bytes: Uint8
 /** The End of Night Monies Sheet as a PDF: the frozen copy once completed, a marked draft before. Opens inline for printing. */
 export async function GET(request: Request) {
   const ctx = await requireShowOpsEnabled();
-  if (!canSeeShowOpsPage(ctx.role, ctx.allowedPages, "door") && !canSeeShowOpsPage(ctx.role, ctx.allowedPages, "reports")) {
-    return new Response("Door or Reports access is required.", { status: 403, headers: privateHeaders });
+  const canDoor = canSeeShowOpsPage(ctx.role, ctx.allowedPages, "door");
+  const canMonies = canSeeShowOpsPage(ctx.role, ctx.allowedPages, "monies");
+  if (!canDoor && !canMonies) {
+    return new Response("Door or Monies sheets access is required.", { status: 403, headers: privateHeaders });
   }
   const url = new URL(request.url);
   const date = url.searchParams.get("date") ?? "";
   const island = url.searchParams.get("island") ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !ctx.config.islands.includes(island) || !islandAllowed(ctx.allowedIslands, island)) {
     return new Response("Pick a night and an island you have access to.", { status: 400, headers: privateHeaders });
+  }
+  if (!canMonies && !nightMoniesDoorCanOpen(date, isoDateInTimeZone(new Date(), "Atlantic/Canary"))) {
+    return new Response("Older monies sheets are only for people with Monies sheets access.", { status: 403, headers: privateHeaders });
   }
   const { data, error } = await ctx.supabase
     .from("show_night_monies")

@@ -56,6 +56,8 @@ export const SHOW_OPS_NAV_SECTIONS: ShowOpsNavSection[] = [
     // Tipsi (bar ordering) stats: directors only, behind a second password.
     items: [
       { href: "/dashboard/show-ops/reports", label: "Reports", key: "reports" },
+      // Saved End of Night Monies Sheets: Directors and Superadmins, plus whoever Joel ticks in Settings.
+      { href: "/dashboard/show-ops/monies", label: "Monies sheets", key: "monies" },
       { href: "/dashboard/show-ops/tipsi", label: "Tipsi", key: "tipsi" },
     ],
   },
@@ -125,6 +127,7 @@ export const SHOW_OPS_PAGE_KEYS = [
   "outlook",
   "reports",
   "lists",
+  "monies",
   "settings",
 ] as const;
 
@@ -185,6 +188,7 @@ export const SHOW_OPS_PAGE_LABELS: Record<ShowOpsPageKey, string> = {
   outlook: "Outlook",
   reports: "Reports",
   lists: "Night lists",
+  monies: "Monies sheets",
   settings: "Settings",
 };
 

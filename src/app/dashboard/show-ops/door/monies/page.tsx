@@ -5,17 +5,19 @@ import { NightMoniesForm, SectionTitle } from "@/components/show-ops/night-monie
 import { NightMoniesSummary } from "@/components/show-ops/night-monies-summary";
 import { SHOW_OPS_GHOST_BTN, SHOW_OPS_PRIMARY_BTN, ShowOpsPageHeader, ShowOpsPill } from "@/components/show-ops/show-ops-page-header";
 import { SubmitOnce } from "@/components/show-ops/submit-once";
-import { requireShowOpsPage, roleAtLeast } from "@/lib/show-ops/access";
+import { getShowOpsRenderContext } from "@/lib/show-ops/access";
+import { redirect } from "next/navigation";
 import { formatShowOpsMoney } from "@/lib/show-ops/calc";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
 import { isoDateInTimeZone } from "@/lib/show-ops/digest";
-import { canSeeShowOpsPage } from "@/lib/show-ops/nav";
+import { canSeeShowOpsPage, SHOW_OPS_SIDEBAR_LINKS, showOpsAllowedPages } from "@/lib/show-ops/nav";
 import {
   loadNightMoniesDoor,
   NIGHT_MONIES_FIELDS,
   NIGHT_MONIES_LABELS,
   NIGHT_MONIES_SELECT,
   nightMoniesDateLabel,
+  nightMoniesDoorCanOpen,
   nightMoniesHref,
   nightMoniesManualFrom,
   nightMoniesPdfHref,
@@ -31,8 +33,17 @@ export default async function NightMoniesPage({
   searchParams: Promise<{ date?: string; island?: string; message?: string; error?: string }>;
 }) {
   const sp = await searchParams;
-  const ctx = await requireShowOpsPage("door");
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : isoDateInTimeZone(new Date(), "Atlantic/Canary");
+  // Door staff fill it in; people with Monies sheets access read and correct any night.
+  const ctx = await getShowOpsRenderContext();
+  if (!ctx.business.show_ops_enabled) redirect("/dashboard/show-ops/setup");
+  const canDoor = canSeeShowOpsPage(ctx.role, ctx.allowedPages, "door");
+  const canMonies = canSeeShowOpsPage(ctx.role, ctx.allowedPages, "monies");
+  if (!canDoor && !canMonies) {
+    const fallback = showOpsAllowedPages(ctx.role, ctx.allowedPages)[0];
+    redirect(SHOW_OPS_SIDEBAR_LINKS.find((l) => l.key === fallback)?.href ?? "/dashboard");
+  }
+  const today = isoDateInTimeZone(new Date(), "Atlantic/Canary");
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : today;
   const islands = ctx.config.islands.filter((name) => ctx.allowedIslands === null || ctx.allowedIslands.includes(name));
   const island = sp.island && islands.includes(sp.island) ? sp.island : islands.length === 1 ? islands[0] : "";
   const doorHref = `/dashboard/show-ops/door?date=${encodeURIComponent(date)}${island ? `&island=${encodeURIComponent(island)}` : ""}`;
@@ -43,12 +54,23 @@ export default async function NightMoniesPage({
       title="End of Night Monies Sheet"
       subtitle={`${nightMoniesDateLabel(date)}${island ? ` · ${island}` : ""} · Door payments fill in on their own; type the five figures, then Complete to make the PDF for the office.`}
       actions={
-        <Link href={doorHref} className={SHOW_OPS_GHOST_BTN}>
-          Back to Door
+        <Link href={canDoor ? doorHref : "/dashboard/show-ops/monies"} className={SHOW_OPS_GHOST_BTN}>
+          {canDoor ? "Back to Door" : "All monies sheets"}
         </Link>
       }
     />
   );
+
+  if (!canMonies && !nightMoniesDoorCanOpen(date, today)) {
+    return (
+      <div className="space-y-4">
+        {header}
+        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          Door staff can open tonight&apos;s and last night&apos;s sheet. Older sheets are kept for the people Joel has given Monies sheets access.
+        </p>
+      </div>
+    );
+  }
 
   if (!island) {
     return (
@@ -92,7 +114,7 @@ export default async function NightMoniesPage({
     doorError = live.error;
   }
   const manual = nightMoniesManualFrom(row);
-  const canReopen = roleAtLeast(ctx.role, "office") && canSeeShowOpsPage(ctx.role, ctx.allowedPages, "reports");
+  const canReopen = canMonies;
 
   const notice =
     sp.message === "saved"
@@ -218,7 +240,7 @@ export default async function NightMoniesPage({
             ) : null}
           </div>
         </>
-      ) : notSetUp ? null : (
+      ) : notSetUp || !canDoor ? null : (
         <>
           <NightMoniesForm date={date} island={island} currency={currency} doorCash={door.cash} doorCard={door.card} initial={manual} />
           <a href={nightMoniesPdfHref(date, island)} target="_blank" rel="noreferrer" className="text-sm font-medium text-slate-600 underline">
