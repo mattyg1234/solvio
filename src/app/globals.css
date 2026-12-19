@@ -163,7 +163,7 @@
   letter-spacing: 0.04em;
   color: #0f172a !important;
 }
-[data-hub="mht"] .show-ops-readable th {
+[data-hub="mht"] .show-ops-readable th:not(.text-white) {
   font-weight: 800;
   color: #0f172a !important;
 }

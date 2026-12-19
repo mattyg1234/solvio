@@ -56,6 +56,8 @@ export const SHOW_OPS_NAV_SECTIONS: ShowOpsNavSection[] = [
     // Tipsi (bar ordering) stats: directors only, behind a second password.
     items: [
       { href: "/dashboard/show-ops/reports", label: "Reports", key: "reports" },
+      // Saved End of Night Monies Sheets: Directors and Superadmins, plus whoever Joel ticks in Settings.
+      { href: "/dashboard/show-ops/monies", label: "Monies sheets", key: "monies" },
       { href: "/dashboard/show-ops/tipsi", label: "Tipsi", key: "tipsi" },
     ],
   },
@@ -72,9 +74,10 @@ export const NEW_BOOKING_PATH = "/dashboard/show-ops/bookings/new";
 
 /**
  * Pages that keep the floating "+" off: the booking form itself, first-time setup, and the two
- * message screens, whose send box sits bottom right where the button would cover it.
+ * message screens, whose send box sits bottom right where the button would cover it, and the monies
+ * sheet, whose Complete button sits there.
  */
-const NEW_BOOKING_FAB_HIDDEN = [NEW_BOOKING_PATH, "/dashboard/show-ops/setup", "/dashboard/show-ops/chat", "/dashboard/show-ops/inbox"];
+const NEW_BOOKING_FAB_HIDDEN = [NEW_BOOKING_PATH, "/dashboard/show-ops/setup", "/dashboard/show-ops/chat", "/dashboard/show-ops/inbox", "/dashboard/show-ops/door/monies"];
 
 /** Where the floating "+" new booking button shows: every Show Ops page except those above. */
 export function showNewBookingFab(pathname: string): boolean {
@@ -125,6 +128,7 @@ export const SHOW_OPS_PAGE_KEYS = [
   "outlook",
   "reports",
   "lists",
+  "monies",
   "settings",
 ] as const;
 
@@ -185,6 +189,7 @@ export const SHOW_OPS_PAGE_LABELS: Record<ShowOpsPageKey, string> = {
   outlook: "Outlook",
   reports: "Reports",
   lists: "Night lists",
+  monies: "Monies sheets",
   settings: "Settings",
 };
 

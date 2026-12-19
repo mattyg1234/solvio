@@ -4,7 +4,9 @@ import { CalendarDays, Download, Sparkles, TrendingUp, Trophy, Users } from "luc
 import { DownloadPdfButton } from "@/components/show-ops/download-pdf-button";
 import { PrintButton } from "@/components/show-ops/print-button";
 import { SHOW_OPS_GHOST_BTN, ShowOpsPageHeader, ShowOpsPill } from "@/components/show-ops/show-ops-page-header";
+import { NightMoniesReports } from "@/components/show-ops/night-monies-reports";
 import { requireShowOpsPage } from "@/lib/show-ops/access";
+import { canSeeShowOpsPage } from "@/lib/show-ops/nav";
 import { applyNoShowBilling, formatShowOpsMoney, paxTotal, round2, showOpsDayName } from "@/lib/show-ops/calc";
 import { hasShowOpsModule, showOpsCurrencyFor } from "@/lib/show-ops/config";
 import {
@@ -559,6 +561,9 @@ export default async function ReportsPage({
             Apply range
           </button>
         </form>
+        {canSeeShowOpsPage(ctx.role, ctx.allowedPages, "monies") ? (
+          <NightMoniesReports supabase={ctx.supabase} businessId={ctx.business.id} config={ctx.config} islands={island ? [island] : availableIslands} start={start} end={end} />
+        ) : null}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
