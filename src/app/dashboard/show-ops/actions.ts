@@ -2209,6 +2209,17 @@ export async function createBookingAction(
     if (payErr) console.error("[reception] opening payment not recorded for", booking_ref, payErr.message);
   }
 
+  if (data?.id) {
+    await recordPartnerDeposit({
+      businessId: ctx.business.id,
+      bookingId: data.id,
+      bookingRef: booking_ref,
+      fields: built.fields,
+      reception: built.receptionPaid != null || isReceptionPartner(String(built.fields.sales_channel ?? "")),
+      createdBy: ctx.user.id,
+    });
+  }
+
   // Ticket photo picked on the form (partner voucher). The booking is saved either way.
   const photo = pickedPhoto(formData, "ticket_photo");
   let photoNote = "";
@@ -2727,6 +2738,14 @@ export async function createPartnerLinkBookingAction(
       },
     });
     if (!error) {
+      await recordPartnerDeposit({
+        businessId: ctx.business.id,
+        bookingId: id,
+        bookingRef: booking_ref,
+        fields: built.fields,
+        reception: isReceptionPartner(supplier.partner_type),
+        createdBy: null,
+      });
       // Joel: inbound partner bookings carry the ticket picture.
       const photo = pickedPhoto(formData, "ticket_photo");
       if (photo) {
@@ -2939,6 +2958,14 @@ export async function createSellerBookingAction(
     if (isBookingRefClash(error) && attempt < 4) continue;
     return { ok: false, message: partnerBookingErrorMessage(error) };
   }
+  await recordPartnerDeposit({
+    businessId: ctx.business.id,
+    bookingId: id,
+    bookingRef: booking_ref,
+    fields: built.fields,
+    reception: isReceptionPartner(ctx.supplier.partner_type),
+    createdBy: ctx.user.id,
+  });
   const { data: created } = await ctx.supabase.from("show_bookings").select("ticket_token").eq("id", id).maybeSingle();
   after(() => sendGuestTicketIfRequested(formData, ctx, built.fields as Record<string, unknown>, booking_ref, created?.ticket_token ? String(created.ticket_token) : null));
   after(() => pushChannelAvailability(ctx.business.id, { productId: built.fields.product_id }, [built.fields.show_date]));
@@ -3126,6 +3153,41 @@ export async function removeShowOpsMemberAction(formData: FormData): Promise<voi
     .eq("business_id", ctx.business.id);
   if (error) throw new Error(error.message);
   revalidateShowOps();
+}
+
+/** Ledger note on the deposit a ticket office / partner took from the guest. */
+const PARTNER_DEPOSIT_NOTE = "Deposit kept by partner (ticket office)";
+
+/**
+ * Deposit bookings sold by a ticket office: the guest paid the deposit to the
+ * partner, so only total − deposit is left to collect (Joel/Ruth, 19 Dec: total
+ * 49, deposit 15 → balance 34). Recorded once, on create, as an opening ledger
+ * row so every balance (lists, door "paid cash", refunds, guest email) agrees.
+ * Method 'other' is left out of the card/cash reports and the monies sheet.
+ * Never blocks the booking: a failure is logged and the office can Add payment.
+ */
+async function recordPartnerDeposit(args: {
+  businessId: string;
+  bookingId: string;
+  bookingRef: string;
+  fields: { billing_mode?: unknown; deposit_amount?: unknown; total_cost?: unknown };
+  reception: boolean;
+  createdBy: string | null;
+}): Promise<void> {
+  if (args.reception || args.fields.billing_mode !== "deposit") return;
+  const deposit = round2(Number(args.fields.deposit_amount) || 0);
+  const total = round2(Number(args.fields.total_cost) || 0);
+  if (!(deposit > 0) || deposit - total > 0.009) return;
+  const admin = createSupabaseServiceRoleClient();
+  const { error } = await admin.from("show_booking_payments").insert({
+    business_id: args.businessId,
+    booking_id: args.bookingId,
+    amount: deposit,
+    method: "other",
+    note: PARTNER_DEPOSIT_NOTE,
+    created_by: args.createdBy,
+  });
+  if (error) console.error("[deposit] partner deposit not recorded for", args.bookingRef, error.message);
 }
 
 export async function recordPaymentAction(formData: FormData): Promise<void> {
