@@ -23,6 +23,7 @@ import {
 } from "@/lib/show-ops/calc";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
 import { isoDateInTimeZone } from "@/lib/show-ops/digest";
+import { canSeeShowOpsPage } from "@/lib/show-ops/nav";
 import { nightMoniesHref } from "@/lib/show-ops/night-monies";
 
 type DoorRow = {
@@ -123,7 +124,9 @@ export default async function ShowOpsDoorPage({
   const moniesOpen = nightIslands.filter((name) => moniesStatus.get(name) !== "completed");
   const moniesTarget = island || (moniesOpen.length === 1 ? moniesOpen[0] : "");
   const moniesHref = moniesTarget ? nightMoniesHref(date, moniesTarget) : `/dashboard/show-ops/door/monies?date=${encodeURIComponent(date)}`;
-  const showMoniesPrompt = !loadError && !showFilter && bookings.length > 0 && waiting.length === 0 && moniesOpen.length > 0;
+  // For now the monies sheet is only for Joel, Rich and Ruth (Monies sheets access).
+  const canMonies = canSeeShowOpsPage(ctx.role, ctx.allowedPages, "monies");
+  const showMoniesPrompt = canMonies && !loadError && !showFilter && bookings.length > 0 && waiting.length === 0 && moniesOpen.length > 0;
   const waitingPax = waiting.reduce((n, b) => n + b.adults + b.children + b.infants, 0);
   const inPax = inNow.reduce((n, b) => n + (b.arrived_pax ?? b.adults + b.children + b.infants), 0);
 
@@ -135,9 +138,11 @@ export default async function ShowOpsDoorPage({
         subtitle={`${day ? `${day} · ` : ""}${date} · live arrivals: scan the guest QR or tap them in and they move to Arrived with the time. Printed office, bus and dietary sheets live under Night lists.`}
         actions={
           <span className="flex flex-wrap items-center gap-2">
-            <Link href={moniesHref} className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}>
-              Monies sheet{island && moniesStatus.get(island) === "completed" ? " ✓" : ""}
-            </Link>
+            {canMonies ? (
+              <Link href={moniesHref} className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}>
+                Monies sheet{island && moniesStatus.get(island) === "completed" ? " ✓" : ""}
+              </Link>
+            ) : null}
             <DoorAutoRefresh />
           </span>
         }

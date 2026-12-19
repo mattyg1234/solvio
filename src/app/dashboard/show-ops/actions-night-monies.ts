@@ -43,7 +43,7 @@ function tableMissing(message: string) {
 
 /** Save for later, or Complete (freezes the Door lines and locks the sheet). */
 export async function saveNightMoniesAction(formData: FormData): Promise<void> {
-  const ctx = await requireShowOpsAction("booker", ["door"]);
+  const ctx = await requireShowOpsAction("booker", ["monies"]);
   const { show_date, island } = readNight(formData, ctx);
   const intent = String(formData.get("intent") ?? "save") === "complete" ? "complete" : "save";
   const back = (extra: Record<string, string>) => redirect(nightMoniesHref(show_date, island, extra));
