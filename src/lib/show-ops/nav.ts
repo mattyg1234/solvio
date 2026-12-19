@@ -74,9 +74,10 @@ export const NEW_BOOKING_PATH = "/dashboard/show-ops/bookings/new";
 
 /**
  * Pages that keep the floating "+" off: the booking form itself, first-time setup, and the two
- * message screens, whose send box sits bottom right where the button would cover it.
+ * message screens, whose send box sits bottom right where the button would cover it, and the monies
+ * sheet, whose Complete button sits there.
  */
-const NEW_BOOKING_FAB_HIDDEN = [NEW_BOOKING_PATH, "/dashboard/show-ops/setup", "/dashboard/show-ops/chat", "/dashboard/show-ops/inbox"];
+const NEW_BOOKING_FAB_HIDDEN = [NEW_BOOKING_PATH, "/dashboard/show-ops/setup", "/dashboard/show-ops/chat", "/dashboard/show-ops/inbox", "/dashboard/show-ops/door/monies"];
 
 /** Where the floating "+" new booking button shows: every Show Ops page except those above. */
 export function showNewBookingFab(pathname: string): boolean {

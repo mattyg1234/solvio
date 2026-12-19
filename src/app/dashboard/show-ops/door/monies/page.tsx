@@ -163,11 +163,11 @@ export default async function NightMoniesPage({
             <table className="w-full min-w-[520px] text-sm tabular-nums">
               <thead className="bg-slate-800 text-white">
                 <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Guest name</th>
-                  <th className="px-3 py-2 text-left font-semibold">Booking ref</th>
-                  <th className="px-3 py-2 text-right font-semibold">Balance due</th>
-                  <th className="px-3 py-2 text-right font-semibold">Card paid</th>
-                  <th className="px-3 py-2 text-right font-semibold">Cash paid</th>
+                  <th className="px-3 py-2 text-white text-left font-semibold">Guest name</th>
+                  <th className="px-3 py-2 text-white text-left font-semibold">Booking ref</th>
+                  <th className="px-3 py-2 text-white text-right font-semibold">Balance due</th>
+                  <th className="px-3 py-2 text-white text-right font-semibold">Card paid</th>
+                  <th className="px-3 py-2 text-white text-right font-semibold">Cash paid</th>
                 </tr>
               </thead>
               <tbody>

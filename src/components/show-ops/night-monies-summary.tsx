@@ -11,10 +11,10 @@ export function NightMoniesSummary({ totals, money }: { totals: NightMoniesTotal
       <table className="w-full text-sm tabular-nums">
         <thead className="bg-slate-800 text-white">
           <tr>
-            <th className="px-3 py-2 text-left font-semibold">Monies summary</th>
-            <th className="px-3 py-2 text-right font-semibold">Cash</th>
-            <th className="px-3 py-2 text-right font-semibold">Card</th>
-            <th className="px-3 py-2 text-right font-semibold">Combined</th>
+            <th className="px-3 py-2 text-white text-left font-semibold">Monies summary</th>
+            <th className="px-3 py-2 text-white text-right font-semibold">Cash</th>
+            <th className="px-3 py-2 text-white text-right font-semibold">Card</th>
+            <th className="px-3 py-2 text-white text-right font-semibold">Combined</th>
           </tr>
         </thead>
         <tbody className="font-semibold">

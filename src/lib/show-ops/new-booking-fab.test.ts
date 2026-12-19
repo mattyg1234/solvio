@@ -30,6 +30,7 @@ test("new booking + hides on the form, setup and message screens", () => {
     "/dashboard/show-ops/chat",
     "/dashboard/show-ops/inbox",
     "/dashboard/show-ops/setup",
+    "/dashboard/show-ops/door/monies",
     "/dashboard",
     "/dashboard/show-opsx",
   ]) {
