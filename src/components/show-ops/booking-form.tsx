@@ -354,7 +354,8 @@ export function ShowOpsBookingForm({
     defaults.private_accommodation ?? "",
   );
   const [privateZone, setPrivateZone] = useState(defaults.private_zone ?? "");
-  const [noEmail, setNoEmail] = useState(false);
+  // Editing a booking saved with no email: keep "Guest has no email" ticked.
+  const [noEmail, setNoEmail] = useState(mode === "edit" && !String(defaults.guest_email ?? "").trim());
   const [amountPaid, setAmountPaid] = useState("");
   const [roundUpDeposit, setRoundUpDeposit] = useState(() =>
     Boolean(defaults.pricing_snapshot?.deposit_round_up),

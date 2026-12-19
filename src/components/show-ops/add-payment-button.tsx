@@ -69,7 +69,7 @@ export function AddPaymentButton({
       <dialog
         ref={dialogRef}
         aria-labelledby={`add-payment-${bookingId}`}
-        className="w-[min(92vw,24rem)] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="fixed inset-0 m-auto h-fit max-h-[90vh] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
         onClick={(e) => {
           if (e.target === dialogRef.current) close();
         }}
