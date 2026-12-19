@@ -20,6 +20,11 @@ function dietLabel(notes: string | null | undefined): string {
   return !t || /^(yes|y|si|sí|true)$/i.test(t) ? "Special meal" : t;
 }
 
+/** "€40.00 due", or for a minus balance (guest overpaid) "-€49.00 refund due". */
+function dueText(label: string): string {
+  return label.trim().startsWith("-") ? `${label} refund due` : `${label} due`;
+}
+
 export function FlagDots({
   dietaryRequired,
   dietaryNotes,
@@ -38,7 +43,7 @@ export function FlagDots({
   const note = comments?.trim() || null;
   const flags: Array<{ key: string; text: string; dot: string; chip: string; label: string }> = [];
   if (diet) flags.push({ key: "diet", text: diet, dot: "bg-amber-400 ring-amber-600", chip: "bg-amber-100 text-amber-950 ring-amber-300", label: "Diet" });
-  if (balanceDueLabel) flags.push({ key: "owed", text: `${balanceDueLabel} due`, dot: "bg-rose-500 ring-rose-700", chip: "bg-rose-100 text-rose-900 ring-rose-300", label: "Owed" });
+  if (balanceDueLabel) flags.push({ key: "owed", text: dueText(balanceDueLabel), dot: "bg-rose-500 ring-rose-700", chip: "bg-rose-100 text-rose-900 ring-rose-300", label: "Owed" });
   if (note) flags.push({ key: "note", text: note, dot: "bg-violet-500 ring-violet-700", chip: "bg-violet-100 text-violet-950 ring-violet-300", label: "Comment" });
   if (!flags.length) return <span className="text-slate-300">—</span>;
   const print = "[print-color-adjust:exact] [-webkit-print-color-adjust:exact]";
@@ -108,7 +113,7 @@ export function BookingFlags({
 }: {
   dietaryRequired?: boolean | null;
   dietaryNotes?: string | null;
-  /** Already-formatted money, e.g. "€40.00", or null when nothing is due. */
+  /** Already-formatted money, e.g. "€40.00" (or "-€49.00" when a refund is due), or null when nothing is due. */
   balanceDueLabel?: string | null;
   comments?: string | null;
   compact?: boolean;
@@ -124,7 +129,7 @@ export function BookingFlags({
         <span className={`${base} bg-amber-100 text-amber-950 ring-1 ring-amber-300`}>🥗 {diet}</span>
       ) : null}
       {balanceDueLabel ? (
-        <span className={`${base} bg-rose-100 text-rose-900 ring-1 ring-rose-300`}>💶 {balanceDueLabel} due</span>
+        <span className={`${base} bg-rose-100 text-rose-900 ring-1 ring-rose-300`}>💶 {dueText(balanceDueLabel)}</span>
       ) : null}
       {note ? (
         <span className={`${base} bg-violet-100 text-violet-950 ring-1 ring-violet-300 whitespace-pre-wrap`}>💬 {note}</span>

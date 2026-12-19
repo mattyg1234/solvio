@@ -9,9 +9,11 @@ import type { ShowOpsCurrency } from "@/lib/show-ops/types";
 import { cn } from "@/lib/utils";
 
 /**
- * "Add payment" button + window. The amount is typed in the booking's own
- * currency (€ or £, from its island); the guest paid by cash, card or direct. Saving
- * records one payment and the outstanding balance drops by that amount.
+ * "Add payment" button + window. When the balance is a minus figure (guest paid
+ * more than the amended booking costs) it becomes "Add refund": the amount is
+ * typed as a positive number and saved as a minus payment, settling back to 0.
+ * Amounts are in the booking's own currency (€ or £, from its island), by cash,
+ * card or direct. Each save records one ledger row and the balance moves by it.
  */
 export function AddPaymentButton({
   bookingId,
@@ -35,9 +37,12 @@ export function AddPaymentButton({
   const [pending, startTransition] = useTransition();
   const symbol = showOpsCurrencySymbol(currency);
   const code = currency.toUpperCase();
+  const refund = outstanding < 0;
+  const due = Math.abs(outstanding);
+  const noun = refund ? "refund" : "payment";
 
   function open() {
-    setAmount(outstanding > 0 ? outstanding.toFixed(2) : "");
+    setAmount(due > 0 ? due.toFixed(2) : "");
     setMethod("");
     setSendUpdate(true);
     setError("");
@@ -54,11 +59,12 @@ export function AddPaymentButton({
         type="button"
         onClick={open}
         className={cn(
-          "inline-flex items-center justify-center rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700",
+          "inline-flex items-center justify-center rounded-xl px-3 py-1.5 text-sm font-semibold text-white",
+          refund ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700",
           className,
         )}
       >
-        Add payment
+        {refund ? "Add refund" : "Add payment"}
       </button>
       <dialog
         ref={dialogRef}
@@ -78,8 +84,12 @@ export function AddPaymentButton({
               setError("Type an amount above zero.");
               return;
             }
-            if (value - outstanding > 0.009) {
-              setError(`That is more than the outstanding ${formatShowOpsMoney(outstanding, currency)}.`);
+            if (value - due > 0.009) {
+              setError(
+                refund
+                  ? `That is more than the ${formatShowOpsMoney(due, currency)} due back to the guest.`
+                  : `That is more than the outstanding ${formatShowOpsMoney(outstanding, currency)}.`,
+              );
               return;
             }
             if (!method) {
@@ -90,6 +100,7 @@ export function AddPaymentButton({
             fd.set("booking_id", bookingId);
             fd.set("amount", value.toFixed(2));
             fd.set("method", method);
+            if (refund) fd.set("kind", "refund");
             if (sendUpdate) fd.set("send_update", "1");
             startTransition(async () => {
               const res = await addBookingPaymentAction(fd);
@@ -104,17 +115,17 @@ export function AddPaymentButton({
         >
           <div>
             <h2 id={`add-payment-${bookingId}`} className="text-base font-semibold text-slate-900">
-              Add payment · {bookingRef}
+              {refund ? "Add refund" : "Add payment"} · {bookingRef}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Outstanding{" "}
+              {refund ? "Refund due to guest" : "Outstanding"}{" "}
               <span className="font-semibold tabular-nums text-slate-900">
                 {formatShowOpsMoney(outstanding, currency)}
               </span>
             </p>
           </div>
           <label className="block text-sm font-medium text-slate-700">
-            Amount paid ({code})
+            {refund ? "Amount refunded" : "Amount paid"} ({code})
             <span className="mt-1 flex items-center rounded-lg border px-3 focus-within:ring-2 focus-within:ring-emerald-500">
               <span className="text-slate-500">{symbol}</span>
               <input
@@ -122,7 +133,7 @@ export function AddPaymentButton({
                 inputMode="decimal"
                 min="0.01"
                 step="0.01"
-                max={outstanding.toFixed(2)}
+                max={due.toFixed(2)}
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -132,7 +143,7 @@ export function AddPaymentButton({
             </span>
           </label>
           <fieldset>
-            <legend className="text-sm font-medium text-slate-700">Paid by</legend>
+            <legend className="text-sm font-medium text-slate-700">{refund ? "Refunded by" : "Paid by"}</legend>
             <div className="mt-1 grid grid-cols-3 gap-2">
               {(["cash", "card", "direct"] as const).map((m) => (
                 <label
@@ -182,7 +193,7 @@ export function AddPaymentButton({
               disabled={pending}
               className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {pending ? "Saving…" : "Add payment"}
+              {pending ? "Saving…" : `Add ${noun}`}
             </button>
           </div>
         </form>

@@ -45,6 +45,7 @@ function payBadgeClass(label: string): string {
   if (label === "Part paid") return "bg-amber-50 text-amber-900";
   if (label === "Unpaid") return "bg-rose-50 text-rose-800";
   if (label === "Invoice") return "bg-slate-100 text-slate-700";
+  if (label === "Refund due") return "bg-sky-50 text-sky-800";
   return "bg-slate-100 text-slate-500";
 }
 
@@ -263,7 +264,7 @@ export default async function AllBookingsPage({
       arrival,
       price: money(Number(r.total_cost), r.island),
       payment:
-        canTakePayments && r.billing_mode === "deposit" && !r.cancelled_at && (payView.outstandingAmount ?? 0) > 0
+        canTakePayments && r.billing_mode === "deposit" && !r.cancelled_at && (payView.outstandingAmount ?? 0) !== 0
           ? { outstanding: payView.outstandingAmount ?? 0, currency: showOpsCurrencyFor(ctx.config, r.island) }
           : null,
       paid: payView.paidAmount == null ? "—" : money(payView.paidAmount, r.island),

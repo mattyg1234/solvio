@@ -84,7 +84,7 @@ export async function loadNightListPdf(
 
   const pdfRows: NightListPdfRow[] = ordered.map((b) => {
     const currency = showOpsCurrencyFor(opts.config, b.island);
-    const money = (n: number) => formatShowOpsMoney(n, currency).replace(/^[^0-9-]+/, "");
+    const money = (n: number) => formatShowOpsMoney(n, currency).replace(/[^0-9.,-]/g, "");
     const pay = showOpsBookingPayView({
       billingMode: b.billing_mode, totalCost: b.total_cost, balanceRemaining: b.balance_remaining,
       nettTotal: b.nett_total, paymentStatus: b.payment_status, cancelledAt: b.cancelled_at,

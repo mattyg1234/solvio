@@ -741,7 +741,7 @@ function ListCard({
           ? "bg-slate-100 ring-slate-200 opacity-70"
           : "bg-white ring-slate-200";
   const owed =
-    pay.outstandingAmount != null && pay.outstandingAmount > 0
+    pay.outstandingAmount != null && pay.outstandingAmount !== 0
       ? money(pay.outstandingAmount, b.island)
       : pay.label;
   return (
@@ -794,7 +794,7 @@ function ListCard({
         dietaryRequired={b.dietary_required}
         dietaryNotes={b.dietary_notes}
         balanceDueLabel={
-          pay.outstandingAmount != null && pay.outstandingAmount > 0
+          pay.outstandingAmount != null && pay.outstandingAmount !== 0
             ? money(pay.outstandingAmount, b.island)
             : null
         }
@@ -1094,7 +1094,7 @@ function OfficeTable({
                       dietaryRequired={b.dietary_required}
                       dietaryNotes={b.dietary_notes}
                       balanceDueLabel={
-                        pay.outstandingAmount != null && pay.outstandingAmount > 0
+                        pay.outstandingAmount != null && pay.outstandingAmount !== 0
                           ? money(pay.outstandingAmount, b.island)
                           : null
                       }
@@ -1121,7 +1121,7 @@ function OfficeTable({
                   <td className="px-3 py-1.5 text-xs">
                     {arrival.doorLabel}
                     {payPhrase ? ` · ${payPhrase}` : ""}
-                    {pay.outstandingAmount == null || pay.outstandingAmount <= 0 ? (
+                    {pay.outstandingAmount == null || pay.outstandingAmount === 0 ? (
                       <span className="block text-[11px] text-slate-500">{pay.label}</span>
                     ) : null}
                   </td>
@@ -1341,7 +1341,7 @@ function DoorTable({
                       dietaryRequired={b.dietary_required}
                       dietaryNotes={b.dietary_notes}
                       balanceDueLabel={
-                        pay.outstandingAmount != null && pay.outstandingAmount > 0
+                        pay.outstandingAmount != null && pay.outstandingAmount !== 0
                           ? money(pay.outstandingAmount, b.island)
                           : null
                       }
@@ -1350,7 +1350,7 @@ function DoorTable({
                     />
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-600">
-                    {pay.outstandingAmount != null && pay.outstandingAmount > 0 ? "" : pay.label}
+                    {pay.outstandingAmount != null && pay.outstandingAmount !== 0 ? "" : pay.label}
                   </td>
                   <td className="px-3 py-2 print:hidden">
                     <div className="flex flex-col gap-1">
