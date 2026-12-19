@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { ShowOpsPageHeader } from "@/components/show-ops/show-ops-page-header";
 import { getShowOpsRenderContext } from "@/lib/show-ops/access";
-import { canSeeShowOpsPage, canSeeShowOpsTeamTools } from "@/lib/show-ops/nav";
+import { canSeeShowOpsTeamTools } from "@/lib/show-ops/nav";
 
 export const dynamic = "force-dynamic";
 
@@ -16,14 +16,9 @@ export default async function ShowOpsDemoPage() {
   if (!ctx.business.show_ops_enabled) redirect("/dashboard/show-ops/setup");
   if (!canSeeShowOpsTeamTools(ctx.role)) redirect("/dashboard/show-ops");
 
-  // Each person sees only the lessons for pages they can use. The bus board's
-  // night editor is for office and above, so that lesson follows the same rule.
-  const see = (["bookings", "door", "lists", "buses"] as const).filter(
-    (key) =>
-      canSeeShowOpsPage(ctx.role, ctx.allowedPages, key) &&
-      (key !== "buses" || ["owner", "admin", "finance", "office"].includes(ctx.role)),
-  );
-  const lessonsHref = `/training/mht-hub-training.html?see=${see.join(",")}`;
+  // Every staff member sees every lesson: they only show example data, and the
+  // training notes send the whole team to all of them.
+  const lessonsHref = "/training/mht-hub-training.html";
 
   return (
     <div className="space-y-4">
