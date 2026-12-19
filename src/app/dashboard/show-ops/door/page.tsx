@@ -200,7 +200,7 @@ function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }
     cancelledAt: row.cancelled_at,
   });
   const inAt = formatShowOpsDoorTime(row.arrived_at);
-  const due = pay.outstandingAmount != null && pay.outstandingAmount > 0 ? money(pay.outstandingAmount) : null;
+  const due = pay.outstandingAmount != null && pay.outstandingAmount !== 0 ? money(pay.outstandingAmount) : null;
   const payPhrase = showOpsDoorPayPhrase(row.door_pay_method);
   // Invoice bookings are settled with the partner, never at the door.
   const noDoorPay = Boolean(row.door_pay_method || arrival.status === "absent" || row.billing_mode === "invoice");

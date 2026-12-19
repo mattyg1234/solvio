@@ -3133,6 +3133,9 @@ export async function recordPaymentAction(formData: FormData): Promise<void> {
   const bookingId = String(formData.get("booking_id") ?? "").trim();
   const amount = Number(formData.get("amount") ?? 0);
   const method = String(formData.get("method") ?? "cash");
+  // A refund is typed as a positive amount and stored in the ledger as a minus
+  // payment, which brings a minus balance (guest overpaid) back to zero.
+  const refund = String(formData.get("kind") ?? "") === "refund";
   if (!bookingId || !Number.isFinite(amount) || round2(amount) <= 0) throw new Error("Booking and a positive amount required.");
   if (!["cash", "card", "transfer", "other"].includes(method)) throw new Error("Choose a manual payment method.");
 
@@ -3148,16 +3151,24 @@ export async function recordPaymentAction(formData: FormData): Promise<void> {
 
   const paidSum = await paidOnBooking(ctx.supabase, booking);
   const { balance: outstanding } = paymentStatusAfter(Number(booking.total_cost), paidSum);
-  if (outstanding <= 0) throw new Error("Nothing due on this booking.");
-  if (round2(amount) - outstanding > 0.009) {
-    throw new Error(`Amount is more than outstanding (${outstanding.toFixed(2)}).`);
+  if (refund) {
+    if (outstanding >= 0) throw new Error("No refund is due on this booking.");
+    if (round2(amount) + outstanding > 0.009) {
+      throw new Error(`Refund is more than is due back (${(-outstanding).toFixed(2)}).`);
+    }
+  } else {
+    if (outstanding <= 0) throw new Error("Nothing due on this booking.");
+    if (round2(amount) - outstanding > 0.009) {
+      throw new Error(`Amount is more than outstanding (${outstanding.toFixed(2)}).`);
+    }
   }
 
   const { error: payErr } = await ctx.supabase.from("show_booking_payments").insert({
     business_id: ctx.business.id,
     booking_id: bookingId,
-    amount,
+    amount: refund ? -round2(amount) : amount,
     method,
+    ...(refund ? { note: "Refund" } : {}),
     created_by: ctx.user.id,
   });
   if (payErr) throw new Error(payErr.message);
@@ -3190,6 +3201,8 @@ export async function addBookingPaymentAction(
     const raw = error instanceof Error ? error.message : "";
     const message = /EXCEEDS_OUTSTANDING/.test(raw)
       ? "That is more than the outstanding balance."
+      : /REFUND_EXCEEDS|INVALID_PAYMENT_AMOUNT/.test(raw) && String(formData.get("kind") ?? "") === "refund"
+        ? "Refunds need the database update first (ask Matty to run the refund SQL), or the amount is more than is due back."
       : /NOT_COLLECTIBLE/.test(raw)
         ? "Payments can only be added to live deposit bookings."
         : raw || "Could not add the payment.";
@@ -3198,7 +3211,8 @@ export async function addBookingPaymentAction(
 
   // The guest's email showed the balance as it was when it went out. With the tick on
   // (default), send them the booking again so Paid / To pay on the night match the Hub.
-  if (String(formData.get("send_update") ?? "") !== "1") return { ok: true, message: "Payment added." };
+  const done = String(formData.get("kind") ?? "") === "refund" ? "Refund added." : "Payment added.";
+  if (String(formData.get("send_update") ?? "") !== "1") return { ok: true, message: done };
   const ctx = await requireShowOpsAction("office", "bookings");
   const bookingId = String(formData.get("booking_id") ?? "").trim();
   const { data: fresh } = await ctx.supabase
@@ -3213,7 +3227,7 @@ export async function addBookingPaymentAction(
     (!fresh.guest_email && !fresh.guest_mobile) ||
     String(fresh.show_date ?? "") < canaryToday()
   ) {
-    return { ok: true, message: "Payment added." };
+    return { ok: true, message: done };
   }
   after(async () => {
     try {
@@ -3222,7 +3236,7 @@ export async function addBookingPaymentAction(
       console.error("[guest-ticket] payment resend failed for", fresh.booking_ref, err instanceof Error ? err.message : err);
     }
   });
-  return { ok: true, message: "Payment added · updated booking sent to the guest." };
+  return { ok: true, message: `${done.slice(0, -1)} · updated booking sent to the guest.` };
 }
 
 export async function sendShowOpsPaymentLinkAction(formData: FormData): Promise<void> {

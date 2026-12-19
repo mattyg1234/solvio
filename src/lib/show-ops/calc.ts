@@ -423,12 +423,13 @@ export function showOpsCurrencySymbol(currency: ShowOpsCurrency): string {
 }
 
 export function formatShowOpsMoney(amount: number, currency: ShowOpsCurrency = "eur"): string {
-  const n = Number.isFinite(amount) ? amount : 0;
-  const body = round2(n).toLocaleString("en-GB", {
+  const n = round2(Number.isFinite(amount) ? amount : 0);
+  const body = Math.abs(n).toLocaleString("en-GB", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return `${showOpsCurrencySymbol(currency)}${body}`;
+  // A refund due shows as "-€49.00", minus sign before the currency symbol.
+  return `${n < 0 ? "-" : ""}${showOpsCurrencySymbol(currency)}${body}`;
 }
 
 export function showOpsAmountToCents(amount: number): number {
@@ -441,7 +442,9 @@ export function paymentStatusAfter(totalCost: number, paidSum: number): {
   payment_status: "unpaid" | "partial" | "paid";
 } {
   const paid = round2(paidSum);
-  const balance = round2(Math.max(0, Number(totalCost) - paid));
+  // Below zero when the guest paid more than the booking now costs (e.g. PAX cut
+  // after paying): a refund is due. The database stores the same signed figure.
+  const balance = round2(Number(totalCost) - paid);
   const payment_status = balance <= 0 ? "paid" : paid > 0 ? "partial" : "unpaid";
   return { paid, balance, payment_status };
 }
@@ -479,7 +482,7 @@ export function showOpsBookingPayView(input: {
   paymentStatus: string;
   cancelledAt: string | null;
 }): {
-  label: "Cancelled" | "Invoice" | "Paid" | "Part paid" | "Unpaid";
+  label: "Cancelled" | "Invoice" | "Paid" | "Part paid" | "Unpaid" | "Refund due";
   paidAmount: number | null;
   outstandingAmount: number | null;
 } {
@@ -494,7 +497,13 @@ export function showOpsBookingPayView(input: {
     };
   }
   const total = round2(Number(input.totalCost) || 0);
-  const outstanding = round2(Math.max(0, Number(input.balanceRemaining) || 0));
+  const balance = round2(Number(input.balanceRemaining) || 0);
+  if (balance < 0) {
+    // Guest paid more than the booking now costs: show the minus figure until a
+    // refund is recorded (or the office notes "refund cash on door").
+    return { label: "Refund due", paidAmount: round2(total - balance), outstandingAmount: balance };
+  }
+  const outstanding = balance;
   const paid = round2(Math.max(0, total - outstanding));
   if (input.paymentStatus === "paid" || outstanding <= 0) {
     return { label: "Paid", paidAmount: total, outstandingAmount: 0 };

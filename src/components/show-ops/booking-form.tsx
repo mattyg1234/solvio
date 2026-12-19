@@ -823,14 +823,18 @@ export function ShowOpsBookingForm({
     mode === "edit"
       ? paidSoFar
       : Math.min(Math.max(0, Number(amountPaid) || 0), money.total_cost);
-  const receptionBalance = round2(Math.max(0, money.total_cost - receptionPaid));
+  // On an edit this goes below zero when the guest already paid more than the new
+  // total (fewer PAX, no bus): the minus figure is the refund due (Joel/Ruth, 19 Dec).
+  const receptionBalance = round2(money.total_cost - receptionPaid);
   /*
    * "Total pending": what the guest still owes after the deposit. On an edit
    * where payments were already taken, it is the total minus what was paid.
    */
   const showPending = money.billing_mode === "deposit" && !reception;
   const totalPending = round2(
-    Math.max(0, money.total_cost - (paidSoFar > 0 ? paidSoFar : money.deposit_amount)),
+    paidSoFar > 0
+      ? money.total_cost - paidSoFar
+      : Math.max(0, money.total_cost - money.deposit_amount),
   );
   // What the money above was actually priced at — card, master or the frozen original.
   const unit = money.pricing_snapshot;
@@ -1589,7 +1593,10 @@ export function ShowOpsBookingForm({
                   </div>
                 ) : null}
                 <div className="flex items-baseline justify-between gap-2 border-t border-slate-200 pt-1.5">
-                  <span className="font-semibold text-slate-900">Total pending</span>
+                  <span className="font-semibold text-slate-900">
+                    Total pending
+                    {totalPending < 0 ? <RefundDueNote /> : null}
+                  </span>
                   <span className="text-lg font-semibold tabular-nums text-rose-700">{moneyFmt(totalPending)}</span>
                 </div>
               </>
@@ -2277,7 +2284,10 @@ export function ShowOpsBookingForm({
                 <span className="font-semibold tabular-nums text-slate-900">{moneyFmt(receptionPaid)}</span>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-semibold text-slate-900">Total pending</span>
+                <span className="font-semibold text-slate-900">
+                  Total pending
+                  {receptionBalance < 0 ? <RefundDueNote /> : null}
+                </span>
                 <span className="text-lg font-semibold tabular-nums text-rose-700">{moneyFmt(receptionBalance)}</span>
               </div>
             </div>
@@ -2296,6 +2306,7 @@ export function ShowOpsBookingForm({
                   <span className="block text-xs font-normal text-slate-500">
                     {paidSoFar > 0 ? "Total minus what has been paid" : "Total minus the deposit"}
                   </span>
+                  {totalPending < 0 ? <RefundDueNote /> : null}
                 </span>
                 <span className="text-lg font-semibold tabular-nums text-rose-700">{moneyFmt(totalPending)}</span>
               </div>
@@ -2759,5 +2770,14 @@ function SavedLine({
         {value}
       </dd>
     </div>
+  );
+}
+
+/** Under "Total pending" when it is a minus figure: the guest paid more than the new total. */
+function RefundDueNote() {
+  return (
+    <span className="block text-xs font-semibold text-rose-700">
+      Refund due to guest: add a refund on the booking, or note &quot;refund cash on door&quot;
+    </span>
   );
 }

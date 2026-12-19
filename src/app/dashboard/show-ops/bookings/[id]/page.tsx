@@ -177,8 +177,9 @@ export default async function EditBookingPage({
   const paidSoFar = payments.length
     ? round2(payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0))
     : recordedPaid(booking);
-  const outstanding = isDeposit ? round2(Math.max(0, totalCost - paidSoFar)) : 0;
-  const canTakePayment = isDeposit && !booking.cancelled_at && outstanding > 0 && roleAtLeast(ctx.role, "office");
+  // Below zero = the guest paid more than the booking now costs (e.g. PAX cut): refund due.
+  const outstanding = isDeposit ? round2(totalCost - paidSoFar) : 0;
+  const canTakePayment = isDeposit && !booking.cancelled_at && outstanding !== 0 && roleAtLeast(ctx.role, "office");
   const methodLabel = (m: string) =>
     m === "import" ? "Paid before the Hub" : m === "stripe" ? "Online (card)" : m === "transfer" ? "Direct" : (SHOW_OPS_PAYMENT_METHOD_LABELS as Record<string, string>)[m] ?? m;
 
@@ -336,9 +337,11 @@ export default async function EditBookingPage({
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-right">
-                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Outstanding balance</span>
-                    <span className={`block text-xl font-bold tabular-nums ${outstanding > 0 ? "text-rose-700" : "text-emerald-700"}`}>
-                      {outstanding > 0 ? fmt(outstanding) : "Paid in full"}
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      {outstanding < 0 ? "Refund due to guest" : "Outstanding balance"}
+                    </span>
+                    <span className={`block text-xl font-bold tabular-nums ${outstanding !== 0 ? "text-rose-700" : "text-emerald-700"}`}>
+                      {outstanding !== 0 ? fmt(outstanding) : "Paid in full"}
                     </span>
                   </span>
                   {canTakePayment ? (

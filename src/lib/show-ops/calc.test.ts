@@ -574,3 +574,27 @@ test("a frozen snapshot keeps the sold prices and rates when only pax move", () 
   assert.deepEqual(edited.pricing_snapshot.rate_card, { id: "r1", name: "Old card", tipo: 1 });
   assert.equal(edited.pricing_snapshot.price_source, "rate_card");
 });
+
+test("amended booking: guest paid more than the new total shows a minus balance (refund due)", () => {
+  // Booked 3 adults, paid 147, then cut to 2 adults (98): 49 due back.
+  const after = paymentStatusAfter(98, 147);
+  assert.equal(after.balance, -49);
+  assert.equal(after.payment_status, "paid");
+
+  const view = showOpsBookingPayView({
+    billingMode: "deposit",
+    totalCost: 98,
+    balanceRemaining: -49,
+    nettTotal: 0,
+    paymentStatus: "paid",
+    cancelledAt: null,
+  });
+  assert.equal(view.label, "Refund due");
+  assert.equal(view.outstandingAmount, -49);
+  assert.equal(view.paidAmount, 147);
+
+  assert.equal(formatShowOpsMoney(-49, "eur"), "-€49.00");
+  // Refund recorded (−49 in the ledger): back to 0 and paid.
+  assert.equal(paymentStatusAfter(98, 147 - 49).balance, 0);
+  assert.equal(showOpsAmountDue({ billingMode: "deposit", totalCost: 98, depositAmount: 30, paidSum: 147 }).kind, "none");
+});
