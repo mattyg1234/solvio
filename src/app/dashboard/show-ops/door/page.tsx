@@ -62,13 +62,15 @@ export default async function ShowOpsDoorPage({
 }: {
   // `slot` is still accepted from old links and bookmarks but ignored: there is
   // one show a night now, and the Door shows every booking for that night.
-  searchParams: Promise<{ date?: string; island?: string; show?: string; slot?: string }>;
+  searchParams: Promise<{ date?: string; island?: string; show?: string; slot?: string; partner?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireShowOpsPage("door");
   const date = sp.date || isoDateInTimeZone(new Date(), "Atlantic/Canary");
   const island = sp.island || "";
   const showFilter = sp.show || "";
+  // Matty, 20 Dec: pick one partner booked on the night, or All (default).
+  const partnerFilter = sp.partner || "";
   // Money is shown in each booking's own island currency (UK legs in pounds), not the filter's.
   const moneyFor = (rowIsland: string | null | undefined) => (n: number) =>
     formatShowOpsMoney(n, showOpsCurrencyFor(ctx.config, rowIsland || island));
@@ -93,7 +95,18 @@ export default async function ShowOpsDoorPage({
   // A failed read must look like a failure at the door, never like "everyone is in".
   const loadError = bookingsError ? bookingsError.message : (bookingRows ?? []).length >= 2000 ? "This night has more than 2,000 bookings; the list is cut off. Filter by island or show." : null;
 
-  const bookings = ((bookingRows ?? []) as DoorRow[]).filter((b) => !showFilter || b.show_name === showFilter);
+  const nightBookings = ((bookingRows ?? []) as DoorRow[]).filter((b) => !showFilter || b.show_name === showFilter);
+  const nightPartners = [...new Set(nightBookings.map(partnerLabel))].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+  const bookings = nightBookings.filter((b) => !partnerFilter || partnerLabel(b) === partnerFilter);
+  const partnerHref = (partner: string) => {
+    const qs = new URLSearchParams({ date });
+    if (island) qs.set("island", island);
+    if (showFilter) qs.set("show", showFilter);
+    if (partner) qs.set("partner", partner);
+    return `/dashboard/show-ops/door?${qs.toString()}`;
+  };
 
   // Sign any ticket photos so the door card can link them.
   await Promise.all(
@@ -135,7 +148,7 @@ export default async function ShowOpsDoorPage({
   const moniesOpen = nightIslands.filter((name) => moniesStatus.get(name) !== "completed");
   const moniesTarget = island || (moniesOpen.length === 1 ? moniesOpen[0] : "");
   const moniesHref = moniesTarget ? nightMoniesHref(date, moniesTarget) : `/dashboard/show-ops/door/monies?date=${encodeURIComponent(date)}`;
-  const showMoniesPrompt = !loadError && !showFilter && bookings.length > 0 && waiting.length === 0 && moniesOpen.length > 0;
+  const showMoniesPrompt = !loadError && !showFilter && !partnerFilter && bookings.length > 0 && waiting.length === 0 && moniesOpen.length > 0;
   const waitingPax = waiting.reduce((n, b) => n + b.adults + b.children + b.infants, 0);
   const inPax = inNow.reduce((n, b) => n + (b.arrived_pax ?? b.adults + b.children + b.infants), 0);
 
@@ -166,7 +179,8 @@ export default async function ShowOpsDoorPage({
       <DoorTicketScanner date={date} island={island} />
 
       <DateIslandFilter
-        key={`${date}:${island}:${showFilter}`}
+        key={`${date}:${island}:${showFilter}:${partnerFilter}`}
+        extra={partnerFilter ? { partner: partnerFilter } : {}}
         basePath="/dashboard/show-ops/door"
         date={date}
         island={island}
@@ -176,6 +190,26 @@ export default async function ShowOpsDoorPage({
         includeShow
         touch
       />
+
+      {nightPartners.length > 1 || partnerFilter ? (
+        <nav aria-label="Partner" className="flex flex-wrap gap-2">
+          {["", ...nightPartners].map((partner) => {
+            const active = partner === partnerFilter;
+            return (
+              <Link
+                key={partner || "all"}
+                href={partnerHref(partner)}
+                aria-current={active ? "true" : undefined}
+                className={`inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold ring-1 ${
+                  active ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300"
+                }`}
+              >
+                {partner || "All partners"}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
 
       <p className="text-sm font-medium text-slate-600">
         {waiting.length + inNow.length + absent.length} bookings · {waitingPax + inPax} people
