@@ -320,7 +320,8 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
   const booked = paxTotal(booking.adults, booking.children, booking.infants);
   const outstanding = Number(booking.balance_remaining || 0);
   // Same rule as the Door list's pay buttons: deposit bookings with money owing and nothing taken yet.
-  const payDue = booking.billing_mode === "deposit" && outstanding > 0.009 && !booking.door_pay_method;
+  // Joel, 20 Dec: a booking amended up after a Door payment owes again, so offer the buttons again.
+  const payDue = booking.billing_mode === "deposit" && outstanding > 0.009;
   const refundDue = booking.billing_mode === "deposit" && outstanding < -0.009;
   const currency = showOpsCurrencyFor(ctx.config, booking.island ?? null);
   const base = {
@@ -614,15 +615,8 @@ async function takeDoorPayments(
   }
   const main = [...parts].sort((a, b) => b.amount - a.amount)[0].method;
   const now = new Date().toISOString();
-  const { data: claimed, error: claimErr } = await ctx.supabase
-    .from("show_bookings")
-    .update({ door_pay_method: main, updated_at: now, updated_by: ctx.user.id, list_checked_by: ctx.user.id })
-    .eq("id", booking.id)
-    .eq("business_id", ctx.business.id)
-    .is("door_pay_method", null)
-    .select("id");
-  if (claimErr) return { ok: false, message: claimErr.message };
-  if (!claimed?.length) return { ok: false, message: "A payment was already taken on this booking." };
+  // The database payment guard locks the booking and refuses more than is owed,
+  // so two phones can't both take the same balance.
   let done = 0;
   for (const p of parts) {
     const { error } = await ctx.supabase.from("show_booking_payments").insert({
@@ -635,13 +629,20 @@ async function takeDoorPayments(
     });
     if (error) {
       if (done === 0) {
-        await ctx.supabase.from("show_bookings").update({ door_pay_method: null }).eq("id", booking.id).eq("business_id", ctx.business.id);
-        return { ok: false, message: error.message };
+        return {
+          ok: false,
+          message: /EXCEEDS_OUTSTANDING/.test(error.message) ? "That balance was already taken." : error.message,
+        };
       }
       return { ok: false, message: `The cash part saved but the card part didn't (${error.message}). Ask the office to add it.` };
     }
     done += 1;
   }
+  await ctx.supabase
+    .from("show_bookings")
+    .update({ door_pay_method: main, updated_at: now, updated_by: ctx.user.id, list_checked_by: ctx.user.id })
+    .eq("id", booking.id)
+    .eq("business_id", ctx.business.id);
   const phrase = parts.map((p) => `${fmt(p.amount)} ${p.method === "cash" ? "cash" : "card"}`).join(" + ");
   return { ok: true, label: fmt(outstanding), phrase: `paid ${phrase}` };
 }
@@ -1613,10 +1614,9 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
     const turningOn = !booking.arrived_at;
     Object.assign(patch, arrivalFlagPatch(turningOn ? booked : null, booked, now, turningOn ? booking.arrived_at : null));
   } else if (flag === "cash" || flag === "card") {
-    if (booking.billing_mode === "deposit" && booking.door_pay_method) {
-      throw new Error("A recorded payment cannot be undone or relabelled here. Ask finance to reconcile the receipt.");
-    }
-    const turningOn = booking.door_pay_method !== flag;
+    // Deposit bookings: each tap takes whatever is still owed (a booking amended up after
+    // a Door payment owes again). A ledger payment is never undone here.
+    const turningOn = booking.billing_mode === "deposit" || booking.door_pay_method !== flag;
     patch.door_pay_method = turningOn ? flag : null;
     if (turningOn && !booking.no_show) patch.arrived_at = booking.arrived_at || now;
     if (turningOn && booking.billing_mode === "deposit") {

@@ -328,7 +328,11 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
   // Nothing owed (paid in full, partner deposit covers it, or a €0 booking): no pay buttons.
   const nothingDue = row.billing_mode === "deposit" && !(Number(row.balance_remaining) > 0.009);
   const noDoorPay = Boolean(
-    row.door_pay_method || arrival.status === "absent" || row.billing_mode === "invoice" || nothingDue,
+    // A deposit booking amended up after a Door payment owes again, so it gets the buttons again.
+    (row.billing_mode !== "deposit" && row.door_pay_method) ||
+      arrival.status === "absent" ||
+      row.billing_mode === "invoice" ||
+      nothingDue,
   );
 
   return (
