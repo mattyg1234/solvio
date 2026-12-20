@@ -62,13 +62,22 @@ export default async function ShowOpsDoorPage({
 }: {
   // `slot` is still accepted from old links and bookmarks but ignored: there is
   // one show a night now, and the Door shows every booking for that night.
-  searchParams: Promise<{ date?: string; island?: string; show?: string; slot?: string }>;
+  searchParams: Promise<{ date?: string; island?: string; show?: string; slot?: string; sort?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireShowOpsPage("door");
   const date = sp.date || isoDateInTimeZone(new Date(), "Atlantic/Canary");
   const island = sp.island || "";
   const showFilter = sp.show || "";
+  // Waiting order (Matty, 20 Dec): "surname" (default) is one A–Z list; "partner" groups by partner, then surname (Joel).
+  const sortBy: "partner" | "surname" = sp.sort === "partner" ? "partner" : "surname";
+  const sortHref = (value: "partner" | "surname") => {
+    const qs = new URLSearchParams({ date });
+    if (island) qs.set("island", island);
+    if (showFilter) qs.set("show", showFilter);
+    if (value !== "surname") qs.set("sort", value);
+    return `/dashboard/show-ops/door?${qs.toString()}`;
+  };
   // Money is shown in each booking's own island currency (UK legs in pounds), not the filter's.
   const moneyFor = (rowIsland: string | null | undefined) => (n: number) =>
     formatShowOpsMoney(n, showOpsCurrencyFor(ctx.config, rowIsland || island));
@@ -116,11 +125,12 @@ export default async function ShowOpsDoorPage({
     // Joel, 20 Dec: grouped by partner (TFS Reception, Get Your Guide…), then surname.
     .sort(
       (a, b) =>
-        partnerLabel(a).localeCompare(partnerLabel(b), undefined, { sensitivity: "base" }) ||
+        (sortBy === "partner" ? partnerLabel(a).localeCompare(partnerLabel(b), undefined, { sensitivity: "base" }) : 0) ||
         surnameKey(a.guest_name).localeCompare(surnameKey(b.guest_name)),
     );
   const waitingGroups: Array<{ partner: string; rows: DoorRow[] }> = [];
-  for (const b of waiting) {
+  if (sortBy === "surname") waitingGroups.push({ partner: "", rows: waiting });
+  else for (const b of waiting) {
     const last = waitingGroups[waitingGroups.length - 1];
     if (last && last.partner.toLowerCase() === partnerLabel(b).toLowerCase()) last.rows.push(b);
     else waitingGroups.push({ partner: partnerLabel(b), rows: [b] });
@@ -187,17 +197,41 @@ export default async function ShowOpsDoorPage({
       </p>
 
       <section className="space-y-2">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Waiting</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Waiting</h3>
+          <span className="flex flex-wrap items-center gap-1 text-sm text-slate-500">
+            Sort by
+            {(
+              [
+                ["surname", "Surname"],
+                ["partner", "Partner, then surname"],
+              ] as const
+            ).map(([value, label]) => (
+              <Link
+                key={value}
+                href={sortHref(value)}
+                aria-current={sortBy === value ? "true" : undefined}
+                className={`inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium ring-1 ${
+                  sortBy === value ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200"
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
+          </span>
+        </div>
         {loadError ? (
           <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900">
             The door list could not be loaded: {loadError} Refresh before checking anyone in.
           </p>
         ) : waiting.length ? (
           waitingGroups.map((g) => (
-            <div key={g.partner} className="space-y-2">
-              <h4 className="pt-1 text-sm font-semibold text-slate-700">
-                {g.partner} <span className="font-normal text-slate-400">· {g.rows.length}</span>
-              </h4>
+            <div key={g.partner || "all"} className="space-y-2">
+              {g.partner ? (
+                <h4 className="pt-1 text-sm font-semibold text-slate-700">
+                  {g.partner} <span className="font-normal text-slate-400">· {g.rows.length}</span>
+                </h4>
+              ) : null}
               {g.rows.map((b) => (
                 <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />
               ))}
