@@ -395,8 +395,9 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
           <DoorListPay bookingId={row.id} balance={round2(Number(row.balance_remaining) || 0)} currency={currency} />
         )}
         <div className="flex flex-wrap gap-2">
-          <ListFlagButton bookingId={row.id} flag="cash" label="Undo cash" hide={row.door_pay_method !== "cash"} undo big />
-          <ListFlagButton bookingId={row.id} flag="card" label="Undo card" hide={row.door_pay_method !== "card"} undo big />
+          {/* A deposit booking's Door payment is in the ledger and can't be undone here (the action refuses), so no Undo. */}
+          <ListFlagButton bookingId={row.id} flag="cash" label="Undo cash" hide={row.door_pay_method !== "cash" || row.billing_mode === "deposit"} undo big />
+          <ListFlagButton bookingId={row.id} flag="card" label="Undo card" hide={row.door_pay_method !== "card" || row.billing_mode === "deposit"} undo big />
         </div>
       </div>
     </article>

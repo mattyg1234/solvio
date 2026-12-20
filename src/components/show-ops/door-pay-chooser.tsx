@@ -66,23 +66,38 @@ export function DoorPayChooser({
 
   if (mode === "cash" || mode === "card") {
     const isCash = mode === "cash";
+    // Back sits exactly where the tapped button was (cash left, card right) and the
+    // question goes underneath, so a quick double tap lands on Back, never on Yes.
+    const yes = (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => onPay({ kind: mode })}
+        className={`min-h-14 flex-1 rounded-2xl px-3 text-base font-bold text-white disabled:opacity-60 ${isCash ? "bg-emerald-700" : "bg-sky-700"}`}
+      >
+        {pending ? "Saving…" : isCash ? "Yes, paid cash" : "Yes, paid on card"}
+      </button>
+    );
+    const backHere = (
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => setMode("choose")}
+        className="min-h-14 flex-1 rounded-2xl bg-white px-3 text-base font-semibold text-slate-700 ring-1 ring-slate-300 disabled:opacity-60"
+      >
+        ← Back
+      </button>
+    );
     return (
       <div className="space-y-2">
+        <div className="flex gap-2">
+          {isCash ? backHere : yes}
+          {isCash ? yes : backHere}
+        </div>
         <p className="text-base font-semibold text-slate-900">
           Take {money(balance)} {isCash ? "cash" : "on card"}
           {suffix}?
         </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => onPay({ kind: mode })}
-            className={`min-h-14 flex-1 rounded-2xl px-3 text-base font-bold text-white disabled:opacity-60 ${isCash ? "bg-emerald-700" : "bg-sky-700"}`}
-          >
-            {pending ? "Saving…" : isCash ? "Yes, paid cash" : "Yes, paid on card"}
-          </button>
-          {back}
-        </div>
       </div>
     );
   }
