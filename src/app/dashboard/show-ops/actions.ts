@@ -833,12 +833,15 @@ export async function upsertSupplierAction(formData: FormData): Promise<void> {
     revalidateShowOps();
     redirectMaster(tab, { saved: "1", created: id });
   }
-  const { data: existing } = await ctx.supabase
+  // Same name on another island is a different partner (names no longer carry TFS/ACE/LPA), so only
+  // an active partner with this name on the same island counts as "already exists".
+  const sameName = ctx.supabase
     .from("show_suppliers")
     .select("id")
     .eq("business_id", ctx.business.id)
     .eq("active", true)
-    .ilike("name", row.name)
+    .ilike("name", row.name);
+  const { data: existing } = await (row.island ? sameName.eq("island", row.island) : sameName.is("island", null))
     .limit(1)
     .maybeSingle();
   if (existing?.id) {
