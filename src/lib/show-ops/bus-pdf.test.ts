@@ -76,7 +76,7 @@ test("bus PDFs retain guide instructions, hotel/guest details and clickable map/
     "Harbour Hotel",
     "Wait by the blue sign",
     "Guide Ana",
-    "No dairy",
+    "Phone: +34 600 123 456",
   ])
     assert.ok(
       streams.includes(
@@ -84,6 +84,10 @@ test("bus PDFs retain guide instructions, hotel/guest details and clickable map/
       ),
       text,
     );
+  // Guides don't need dietary info on the bus list.
+  assert.ok(
+    !streams.includes(Buffer.from("No dairy", "latin1").toString("hex").toUpperCase()),
+  );
   const objects = doc.context
     .enumerateIndirectObjects()
     .map(([, object]) => object.toString())

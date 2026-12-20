@@ -212,19 +212,16 @@ export async function buildBusPdf(input: {
     if (photo) paragraph(`Pick-up photo: ${photo}`, false, 8, photo);
     y -= 5;
     for (const row of group.rows) {
-      ensure(55);
+      ensure(70);
       paragraph(
         `${row.booking_ref} · ${row.guest_name} · ${row.adults} adult / ${row.children} child / ${row.infants} infant`,
         true,
         9,
       );
-      paragraph(
-        `Hotel: ${row.hotel_name || "Not recorded"}${row.guest_mobile ? ` · Mobile: ${row.guest_mobile}` : ""}`,
-        false,
-        9,
-      );
-      if (row.dietary_required)
-        paragraph(`Diet: ${row.dietary_notes || "Check with guest"}`, false, 9);
+      paragraph(`Hotel: ${row.hotel_name || "Not recorded"}`, false, 9);
+      // Guides call guests from the bus, so a saved phone always gets its own line.
+      if (row.guest_mobile?.trim())
+        paragraph(`Phone: ${row.guest_mobile.trim()}`, false, 9);
       y -= 7;
     }
     y -= 9;
