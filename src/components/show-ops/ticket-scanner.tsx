@@ -92,21 +92,48 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
       video.srcObject = stream;
       await video.play().catch(() => undefined);
 
-      const Detector = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector })
+      // Chrome/Android have BarcodeDetector. iPhone/iPad Safari don't, so read the
+      // camera frame ourselves with jsQR (loaded only when needed).
+      const NativeDetector = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector })
         .BarcodeDetector;
-      if (!Detector) {
-        setCamError("This browser can’t scan QR in-page. Open this desk in Chrome or Safari, or paste the ticket link.");
-        return;
+      let detectRaw: () => Promise<string>;
+      if (NativeDetector) {
+        const detector = new NativeDetector({ formats: ["qr_code"] });
+        detectRaw = async () => (await detector.detect(video))[0]?.rawValue?.trim() ?? "";
+      } else {
+        let jsQR: (typeof import("jsqr"))["default"];
+        try {
+          jsQR = (await import("jsqr")).default;
+        } catch {
+          setCamError("Couldn’t start the QR reader. Paste the ticket link instead.");
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) {
+          setCamError("Couldn’t start the QR reader. Paste the ticket link instead.");
+          return;
+        }
+        detectRaw = async () => {
+          const w = video.videoWidth;
+          const h = video.videoHeight;
+          if (!w || !h) return "";
+          // Keep frames small so older iPads stay quick.
+          const scale = Math.min(1, 640 / Math.max(w, h));
+          canvas.width = Math.round(w * scale);
+          canvas.height = Math.round(h * scale);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          return jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data?.trim() ?? "";
+        };
       }
-      const detector = new Detector({ formats: ["qr_code"] });
       const tick = async () => {
         if (stopped || !video || video.readyState < 2) {
           timer = window.setTimeout(tick, 250);
           return;
         }
         try {
-          const codes = await detector.detect(video);
-          const raw = codes[0]?.rawValue?.trim() ?? "";
+          const raw = await detectRaw();
           if (raw && raw !== lastScan.current && parseTicketTokenFromScan(raw)) {
             lastScan.current = raw;
             submitScanRef.current(raw);
