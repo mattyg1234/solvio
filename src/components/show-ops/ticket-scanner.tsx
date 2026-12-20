@@ -42,22 +42,29 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
         setStage({ raw, ticket: res, count: res.booked });
         return;
       }
+      if (res.ok && res.alreadyIn && res.payDue) {
+        // Already in but still owing: offer the pay buttons straight away.
+        setResult(null);
+        setStage({ raw, ticket: res, count: res.arrivedPax || res.booked || 1 });
+        return;
+      }
       setStage(null);
       setResult(res);
     });
   }
 
-  function confirmHeadcount() {
+  function confirmHeadcount(payMethod?: "cash" | "card") {
     if (!stage) return;
     const fd = new FormData();
     fd.set("scan", stage.raw);
-    fd.set("arrived_pax", String(stage.count));
+    if (!stage.ticket.alreadyIn) fd.set("arrived_pax", String(stage.count));
+    if (payMethod) fd.set("pay_method", payMethod);
     start(async () => {
       const res = await checkInShowOpsTicketAction(fd);
       setStage(null);
       setResult(res);
       lastScan.current = "";
-      if (res.ok) {
+      if (res.ok || res.arrivedAt) {
         onCheckedInRef.current?.(res);
         router.refresh();
       }
@@ -246,54 +253,112 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
           <p className="text-sm text-slate-700">
             {stage.ticket.showName} · {stage.ticket.pax} booked
             {stage.ticket.arrivedPax ? ` · ${stage.ticket.arrivedPax} already in` : ""}
-            {stage.ticket.outstanding && stage.ticket.outstanding > 0 ? ` · ${stage.ticket.outstanding.toFixed(2)} still to pay` : ""}
           </p>
-          <p className={cn("mt-3 font-bold uppercase tracking-wide text-amber-900", door ? "text-base" : "text-sm")}>How many turned up?</p>
-          <div className="mt-2 flex items-center gap-3">
-            <button
-              type="button"
-              disabled={pending || stage.count <= 1}
-              onClick={() => setStage((s) => (s ? { ...s, count: Math.max(1, s.count - 1) } : s))}
-              className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-3xl font-bold text-slate-900 ring-1 ring-slate-300 disabled:opacity-40"
-              aria-label="One fewer"
-            >
-              −
-            </button>
-            <span className="min-w-[4rem] text-center text-4xl font-black tabular-nums text-slate-900" aria-live="polite">
-              {stage.count}
-            </span>
-            <button
-              type="button"
-              disabled={pending || stage.count >= (stage.ticket.booked ?? 1)}
-              onClick={() => setStage((s) => (s ? { ...s, count: Math.min(s.ticket.booked ?? 1, s.count + 1) } : s))}
-              className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-3xl font-bold text-slate-900 ring-1 ring-slate-300 disabled:opacity-40"
-              aria-label="One more"
-            >
-              +
-            </button>
-            <span className="text-sm text-slate-600">of {stage.ticket.booked}</span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={pending}
-              onClick={confirmHeadcount}
-              className="min-h-14 flex-1 rounded-2xl bg-emerald-700 px-4 text-lg font-bold text-white disabled:opacity-60"
-            >
-              {pending ? "Saving…" : `Confirm ${stage.count} in`}
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                setStage(null);
-                lastScan.current = "";
-              }}
-              className="min-h-14 rounded-2xl bg-white px-4 text-base font-semibold text-slate-700 ring-1 ring-slate-300"
-            >
-              Cancel
-            </button>
-          </div>
+          {stage.ticket.payDue ? (
+            // Joel, 20 Dec: money owing is the first thing the door sees, so it's taken with the check-in.
+            <div className="mt-3 rounded-xl bg-rose-600 px-4 py-3 text-white">
+              <p className="text-xs font-bold uppercase tracking-wide text-rose-100">Balance to pay now</p>
+              <p className="text-3xl font-black tabular-nums">{stage.ticket.outstandingLabel}</p>
+            </div>
+          ) : null}
+          {stage.ticket.alreadyIn ? null : (
+            <>
+              <p className={cn("mt-3 font-bold uppercase tracking-wide text-amber-900", door ? "text-base" : "text-sm")}>
+                How many turned up?
+              </p>
+              <div className="mt-2 flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={pending || stage.count <= 1}
+                  onClick={() => setStage((s) => (s ? { ...s, count: Math.max(1, s.count - 1) } : s))}
+                  className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-3xl font-bold text-slate-900 ring-1 ring-slate-300 disabled:opacity-40"
+                  aria-label="One fewer"
+                >
+                  −
+                </button>
+                <span className="min-w-[4rem] text-center text-4xl font-black tabular-nums text-slate-900" aria-live="polite">
+                  {stage.count}
+                </span>
+                <button
+                  type="button"
+                  disabled={pending || stage.count >= (stage.ticket.booked ?? 1)}
+                  onClick={() => setStage((s) => (s ? { ...s, count: Math.min(s.ticket.booked ?? 1, s.count + 1) } : s))}
+                  className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-3xl font-bold text-slate-900 ring-1 ring-slate-300 disabled:opacity-40"
+                  aria-label="One more"
+                >
+                  +
+                </button>
+                <span className="text-sm text-slate-600">of {stage.ticket.booked}</span>
+              </div>
+            </>
+          )}
+          {stage.ticket.payDue ? (
+            <div className="mt-3 space-y-2">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => confirmHeadcount("cash")}
+                  className="min-h-14 flex-1 rounded-2xl bg-emerald-700 px-3 text-base font-bold leading-tight text-white disabled:opacity-60"
+                >
+                  {pending ? "Saving…" : stage.ticket.alreadyIn ? "Paid cash" : `Paid cash · ${stage.count} in`}
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => confirmHeadcount("card")}
+                  className="min-h-14 flex-1 rounded-2xl bg-sky-700 px-3 text-base font-bold leading-tight text-white disabled:opacity-60"
+                >
+                  {pending ? "Saving…" : stage.ticket.alreadyIn ? "Paid on card" : `Paid on card · ${stage.count} in`}
+                </button>
+              </div>
+              <div className="flex gap-2">
+                {stage.ticket.alreadyIn ? null : (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => confirmHeadcount()}
+                    className="min-h-12 flex-1 rounded-2xl bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 disabled:opacity-60"
+                  >
+                    {`${stage.count} in, not paid yet`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setStage(null);
+                    lastScan.current = "";
+                  }}
+                  className="min-h-12 rounded-2xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-300"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => confirmHeadcount()}
+                className="min-h-14 flex-1 rounded-2xl bg-emerald-700 px-4 text-lg font-bold text-white disabled:opacity-60"
+              >
+                {pending ? "Saving…" : `Confirm ${stage.count} in`}
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setStage(null);
+                  lastScan.current = "";
+                }}
+                className="min-h-14 rounded-2xl bg-white px-4 text-base font-semibold text-slate-700 ring-1 ring-slate-300"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
       ) : null}
       {result ? (

@@ -37,6 +37,7 @@ import {
   resolveArrivedPax,
   resolveNoShowCharge,
   formatShowOpsDoorTime,
+  formatShowOpsMoney,
   round2,
   showOpsAmountDue,
 } from "@/lib/show-ops/calc";
@@ -285,6 +286,12 @@ export type TicketScanResult = {
   pax?: string;
   showName?: string;
   outstanding?: number;
+  /** Joel, 20 Dec: money still to take at the Door, so the scan screen can offer Paid cash / Paid on card. */
+  payDue?: boolean;
+  /** The balance in the booking's own currency, e.g. "€34.00". */
+  outstandingLabel?: string;
+  /** Check-in only: how the balance was taken with this scan. */
+  paidWith?: "cash" | "card";
   arrivedAt?: string | null;
   showDate?: string;
   island?: string;
@@ -298,7 +305,7 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
   const { data: booking } = await ctx.supabase
     .from("show_bookings")
     .select(
-      "id,booking_ref,guest_name,show_name,show_date,island,cancelled_at,arrived_at,arrived_pax,adults,children,infants,total_cost,balance_remaining,billing_mode,supplier_id,invoice_id,no_show_charge",
+      "id,booking_ref,guest_name,show_name,show_date,island,cancelled_at,arrived_at,arrived_pax,adults,children,infants,total_cost,balance_remaining,billing_mode,supplier_id,invoice_id,no_show_charge,door_pay_method,legacy_id",
     )
     .eq("ticket_token", token)
     .eq("business_id", ctx.business.id)
@@ -307,6 +314,8 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
   if (booking.cancelled_at) return { ok: false as const, result: { ok: false, alreadyIn: false, message: `${booking.booking_ref} is cancelled.` } as TicketScanResult };
   const booked = paxTotal(booking.adults, booking.children, booking.infants);
   const outstanding = Number(booking.balance_remaining || 0);
+  // Same rule as the Door list's pay buttons: deposit bookings with money owing and nothing taken yet.
+  const payDue = booking.billing_mode === "deposit" && outstanding > 0.009 && !booking.door_pay_method;
   const base = {
     bookingId: booking.id as string,
     bookingRef: booking.booking_ref as string,
@@ -314,6 +323,8 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
     pax: `${booked} guest${booked === 1 ? "" : "s"}`,
     showName: booking.show_name as string,
     outstanding,
+    payDue,
+    outstandingLabel: formatShowOpsMoney(outstanding, showOpsCurrencyFor(ctx.config, booking.island ?? null)),
     showDate: booking.show_date as string,
     island: booking.island as string,
     booked,
@@ -351,7 +362,7 @@ export async function lookupShowOpsTicketAction(formData: FormData): Promise<Tic
       alreadyIn: true,
       ...base,
       arrivedAt: booking.arrived_at,
-      message: `${booking.guest_name} · ${booking.booking_ref} already in${booking.arrived_at ? ` · ${formatShowOpsDoorTime(booking.arrived_at)}` : ""}.`,
+      message: `${booking.guest_name} · ${booking.booking_ref} already in${booking.arrived_at ? ` · ${formatShowOpsDoorTime(booking.arrived_at)}` : ""}${base.payDue ? ` · ${base.outstandingLabel} still to pay` : ""}.`,
     };
   }
   return {
@@ -369,8 +380,14 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
   const ctx = await requireShowOpsAction("booker", ["door", "lists"]);
   const loaded = await loadScannedTicket(ctx, formData);
   if (!loaded.ok) return loaded.result;
-  const { booking, booked, outstanding, base } = loaded;
+  const { booking, booked, base } = loaded;
   const pax = base.pax;
+  // Joel, 20 Dec: "Paid cash" / "Paid on card" on the scan screen checks the party in
+  // and takes the balance in one tap, so the queue doesn't wait while staff hunt the list.
+  const payRaw = String(formData.get("pay_method") ?? "").trim();
+  const payMethod = payRaw === "cash" || payRaw === "card" ? payRaw : null;
+  if (payRaw && !payMethod) return { ok: false, alreadyIn: false, ...base, message: "Choose cash or card." };
+  if (payMethod && !base.payDue) return { ok: false, alreadyIn: false, ...base, message: "Nothing to take at the Door on this booking." };
 
   const chosenRaw = String(formData.get("arrived_pax") ?? "").trim();
   const plan = scanArrivalPlanWithCount(
@@ -379,6 +396,21 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
   );
   if (plan.kind === "invalid") return { ok: false, alreadyIn: false, ...base, message: plan.message };
   if (plan.kind === "already_in") {
+    // Party already in but still owing (e.g. confirmed in earlier without paying): take the money now.
+    if (payMethod) {
+      const paid = await takeDoorPaymentOnScan(ctx, booking, payMethod);
+      if (!paid.ok) return { ok: false, alreadyIn: true, ...base, message: paid.message };
+      revalidateShowOps();
+      return {
+        ok: true,
+        alreadyIn: true,
+        ...base,
+        payDue: false,
+        paidWith: payMethod,
+        arrivedAt: booking.arrived_at,
+        message: `${booking.guest_name} · ${booking.booking_ref} already in · ${paid.label} paid ${payMethod === "cash" ? "cash" : "on card"}.`,
+      };
+    }
     return {
       ok: true,
       alreadyIn: true,
@@ -418,10 +450,30 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
     };
   }
 
+  // The guests are in. Take the balance too when the door chose cash or card.
+  let paidNote = "";
+  let paidWith: "cash" | "card" | undefined;
+  if (payMethod) {
+    const paid = await takeDoorPaymentOnScan(ctx, booking, payMethod);
+    if (!paid.ok) {
+      revalidateShowOps();
+      return {
+        ok: false,
+        alreadyIn: false,
+        ...base,
+        arrivedAt: now,
+        message: `${booking.guest_name} is checked in, but the payment didn't save: ${paid.message} Use Paid cash / Paid on card on the list.`,
+      };
+    }
+    paidNote = ` · ${paid.label} paid ${payMethod === "cash" ? "cash" : "on card"}`;
+    paidWith = payMethod;
+  }
+
   revalidateShowOps();
-  const payNote =
-    booking.billing_mode === "deposit" && outstanding > 0
-      ? ` · ${outstanding.toFixed(2)} still outstanding`
+  const payNote = paidNote
+    ? paidNote
+    : base.payDue
+      ? ` · ${base.outstandingLabel} still to pay`
       : "";
   const who =
     plan.kind === "complete_party"
@@ -433,9 +485,54 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
     ok: true,
     alreadyIn: false,
     ...base,
+    ...(paidWith ? { payDue: false, paidWith } : {}),
     arrivedAt: now,
     message: `${booking.guest_name} · ${who} in at ${formatShowOpsDoorTime(now)} · ${booking.booking_ref}${payNote}`,
   };
+}
+
+/**
+ * The Door list's Paid cash / Paid on card, from the scan screen: the whole balance
+ * into the ledger with the same "Door · paid …" note, so the monies sheet and reports
+ * count it the same. door_pay_method is claimed first, so two phones can't both take it.
+ */
+async function takeDoorPaymentOnScan(
+  ctx: Awaited<ReturnType<typeof requireShowOpsContext>>,
+  booking: {
+    id: string;
+    island?: string | null;
+    total_cost: number | string | null;
+    balance_remaining: number | string | null;
+    legacy_id?: string | number | null;
+  },
+  method: "cash" | "card",
+): Promise<{ ok: true; label: string } | { ok: false; message: string }> {
+  const paidSum = await paidOnBooking(ctx.supabase, booking);
+  const { balance: outstanding } = paymentStatusAfter(Number(booking.total_cost), paidSum);
+  if (!(outstanding > 0.009)) return { ok: false, message: "Nothing left to pay on this booking." };
+  const now = new Date().toISOString();
+  const { data: claimed, error: claimErr } = await ctx.supabase
+    .from("show_bookings")
+    .update({ door_pay_method: method, updated_at: now, updated_by: ctx.user.id, list_checked_by: ctx.user.id })
+    .eq("id", booking.id)
+    .eq("business_id", ctx.business.id)
+    .is("door_pay_method", null)
+    .select("id");
+  if (claimErr) return { ok: false, message: claimErr.message };
+  if (!claimed?.length) return { ok: false, message: "A payment was already taken on this booking." };
+  const { error: payErr } = await ctx.supabase.from("show_booking_payments").insert({
+    business_id: ctx.business.id,
+    booking_id: booking.id,
+    amount: outstanding,
+    method,
+    created_by: ctx.user.id,
+    note: method === "cash" ? "Door · paid cash" : "Door · paid card",
+  });
+  if (payErr) {
+    await ctx.supabase.from("show_bookings").update({ door_pay_method: null }).eq("id", booking.id).eq("business_id", ctx.business.id);
+    return { ok: false, message: payErr.message };
+  }
+  return { ok: true, label: formatShowOpsMoney(outstanding, showOpsCurrencyFor(ctx.config, booking.island ?? null)) };
 }
 
 /** The signed-in person's own display name — drives "Welcome back, Joel" and the sidebar card. */
