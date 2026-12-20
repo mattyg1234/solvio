@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { checkInShowOpsTicketAction, lookupShowOpsTicketAction, type TicketScanResult } from "@/app/dashboard/show-ops/actions";
+import { DoorPayChooser, type DoorPayChoice } from "@/components/show-ops/door-pay-chooser";
 import { parseTicketTokenFromScan } from "@/lib/show-ops/ticket-token";
 import { cn } from "@/lib/utils";
 
@@ -53,12 +54,16 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
     });
   }
 
-  function confirmHeadcount(payMethod?: "cash" | "card" | "refund_cash") {
+  function confirmHeadcount(pay?: DoorPayChoice | { kind: "refund_cash" }) {
     if (!stage) return;
     const fd = new FormData();
     fd.set("scan", stage.raw);
     if (!stage.ticket.alreadyIn) fd.set("arrived_pax", String(stage.count));
-    if (payMethod) fd.set("pay_method", payMethod);
+    if (pay) fd.set("pay_method", pay.kind);
+    if (pay?.kind === "split") {
+      fd.set("cash_amount", String(pay.cash));
+      fd.set("card_amount", String(pay.card));
+    }
     start(async () => {
       const res = await checkInShowOpsTicketAction(fd);
       setStage(null);
@@ -246,7 +251,15 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
         </div>
       ) : null}
       {stage ? (
-        <div className={cn("rounded-2xl bg-amber-50 p-4 ring-2 ring-amber-400", door ? "" : "mt-3")}>
+        // Joel, 20 Dec: a real pop-up over the whole screen, so every button shows
+        // straight away instead of sitting under the camera in the pinned scan box.
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${stage.ticket.guestName ?? "Ticket"} ${stage.ticket.bookingRef ?? ""}`}
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3"
+        >
+        <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-amber-50 p-4 shadow-2xl ring-2 ring-amber-400">
           <p className={cn("font-semibold text-slate-900", door ? "text-lg" : "text-base")}>
             {stage.ticket.guestName} · {stage.ticket.bookingRef}
           </p>
@@ -303,7 +316,7 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => confirmHeadcount("refund_cash")}
+                onClick={() => confirmHeadcount({ kind: "refund_cash" })}
                 className="min-h-14 w-full rounded-2xl bg-violet-700 px-3 text-base font-bold leading-tight text-white disabled:opacity-60"
               >
                 {pending
@@ -337,48 +350,40 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
               </div>
             </div>
           ) : stage.ticket.payDue ? (
-            <div className="mt-3 space-y-2">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => confirmHeadcount("cash")}
-                  className="min-h-14 flex-1 rounded-2xl bg-emerald-700 px-3 text-base font-bold leading-tight text-white disabled:opacity-60"
-                >
-                  {pending ? "Saving…" : stage.ticket.alreadyIn ? "Paid cash" : `Paid cash · ${stage.count} in`}
-                </button>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => confirmHeadcount("card")}
-                  className="min-h-14 flex-1 rounded-2xl bg-sky-700 px-3 text-base font-bold leading-tight text-white disabled:opacity-60"
-                >
-                  {pending ? "Saving…" : stage.ticket.alreadyIn ? "Paid on card" : `Paid on card · ${stage.count} in`}
-                </button>
-              </div>
-              <div className="flex gap-2">
-                {stage.ticket.alreadyIn ? null : (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => confirmHeadcount()}
-                    className="min-h-12 flex-1 rounded-2xl bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 disabled:opacity-60"
-                  >
-                    {`${stage.count} in, not paid yet`}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => {
-                    setStage(null);
-                    lastScan.current = "";
-                  }}
-                  className="min-h-12 rounded-2xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-300"
-                >
-                  Cancel
-                </button>
-              </div>
+            <div className="mt-3">
+              <DoorPayChooser
+                key={stage.raw}
+                balance={stage.ticket.outstanding ?? 0}
+                currency={stage.ticket.currency ?? "eur"}
+                suffix={stage.ticket.alreadyIn ? "" : ` · ${stage.count} in`}
+                pending={pending}
+                onPay={(choice) => confirmHeadcount(choice)}
+                extra={
+                  <div className="flex gap-2">
+                    {stage.ticket.alreadyIn ? null : (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => confirmHeadcount()}
+                        className="min-h-12 flex-1 rounded-2xl bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 disabled:opacity-60"
+                      >
+                        {`${stage.count} in, not paid yet`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => {
+                        setStage(null);
+                        lastScan.current = "";
+                      }}
+                      className="min-h-12 rounded-2xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                }
+              />
             </div>
           ) : (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -403,6 +408,7 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
               </button>
             </div>
           )}
+        </div>
         </div>
       ) : null}
       {result ? (
