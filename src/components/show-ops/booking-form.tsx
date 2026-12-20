@@ -1951,10 +1951,12 @@ export function ShowOpsBookingForm({
 
           {hotelId === PRIVATE_HOTEL_OPTION || pickupKind === "private" ? (
             <>
-              <FieldLabel id="bf-staying" required className="mt-3">Staying at</FieldLabel>
+              {/* Own way (free guests, raffle winners…): no pick-up to plan, so
+                  Staying at and Resort are optional (Richard, 20 Dec 2026). */}
+              <FieldLabel id="bf-staying" required={pickupKind !== "own_way"} className="mt-3">Staying at</FieldLabel>
               <select
                 name="private_accommodation"
-                required
+                required={pickupKind !== "own_way"}
                 value={privateAcc}
                 onChange={(e) => setPrivateAcc(e.target.value)}
                 className={INPUT}
@@ -1967,11 +1969,11 @@ export function ShowOpsBookingForm({
                   </option>
                 ))}
               </select>
-              <FieldLabel id="bf-resort" required className="mt-3">Resort</FieldLabel>
+              <FieldLabel id="bf-resort" required={pickupKind !== "own_way"} className="mt-3">Resort</FieldLabel>
               {zoneOptions.length ? (
                 <select
                   name="private_zone"
-                  required
+                  required={pickupKind !== "own_way"}
                   value={privateZone}
                   onChange={(e) => setPrivateZone(e.target.value)}
                   className={INPUT}
