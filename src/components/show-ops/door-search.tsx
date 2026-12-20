@@ -11,7 +11,7 @@ export function DoorSearch() {
   const [shown, setShown] = useState<number | null>(null);
 
   useEffect(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = fold(q.trim());
     apply();
     if (!needle) return;
     // The door auto-refreshes; keep the filter on cards that arrive after a refresh.
@@ -25,7 +25,7 @@ export function DoorSearch() {
         .querySelectorAll<HTMLElement>("[data-door-search]")
         .forEach((el) => {
           const match =
-            !needle || (el.dataset.doorSearch || "").includes(needle);
+            !needle || fold(el.dataset.doorSearch || "").includes(needle);
           el.hidden = !match;
           if (match) count += 1;
         });
@@ -63,4 +63,9 @@ export function DoorSearch() {
       ) : null}
     </div>
   );
+}
+
+/** Lower-case and drop accents, so "jose" finds "José". */
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
