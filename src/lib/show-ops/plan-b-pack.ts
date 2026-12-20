@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadBusListPdf } from "@/lib/show-ops/bus-pdf-data";
 import { brandingFromBusiness, parseShowOpsConfig } from "@/lib/show-ops/config";
 import { addDaysIso, isoDateInTimeZone } from "@/lib/show-ops/digest";
-import { comparePartnerTypeThenSupplier } from "@/lib/show-ops/lists";
+import { comparePartnerThenSurname } from "@/lib/show-ops/lists";
 import { loadNightListPdf } from "@/lib/show-ops/night-list-pdf-data";
 import { SHOW_OPS_BACKUP_BUCKET, snapshotTimestamp } from "@/lib/show-ops/backup";
 
@@ -175,7 +175,7 @@ export async function buildPlanBPack(admin: SupabaseClient, b: PlanBBusinessRow,
       // Same order as the office list on screen: partner type, then supplier, then surname.
       const ids = night
         .filter((r) => r.island === island)
-        .sort((x, y) => comparePartnerTypeThenSupplier(x as never, y as never))
+        .sort((x, y) => comparePartnerThenSurname(x as never, y as never))
         .map((r) => String(r.id));
       try {
         const bytes = await loadNightListPdf(

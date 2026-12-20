@@ -36,7 +36,7 @@ import {
 import { hasShowOpsModule, showOpsCurrencyFor } from "@/lib/show-ops/config";
 import {
   clickNightListSort,
-  comparePartnerTypeThenSupplier,
+  comparePartnerThenSurname,
   parseNightListSort,
   parseNightListViews,
   toggleNightListView,
@@ -266,8 +266,8 @@ export default async function DailyListsPage({
     if (key === "time")
       return timeKey(a.pickup_time).localeCompare(timeKey(b.pickup_time));
     if (key === "ref") return a.booking_ref.localeCompare(b.booking_ref);
-    // "supplier": partner type A–Z, then supplier A–Z, then surname (Joel, 3 Nov).
-    return comparePartnerTypeThenSupplier(a, b);
+    // "supplier": partner name A–Z, then surname (Joel, 20 Dec).
+    return comparePartnerThenSurname(a, b);
   }
 
   function sortRows(rows: BookingRow[]): BookingRow[] {
@@ -494,7 +494,7 @@ export default async function DailyListsPage({
               defaultValue={sortKeys[0] || "supplier"}
               className="mt-1 block rounded-lg border px-2 py-1.5 text-sm"
             >
-              <option value="supplier">Partner type + supplier</option>
+              <option value="supplier">Partner, then surname</option>
               <option value="name">Surname</option>
               <option value="hotel">Hotel</option>
               <option value="show">Show</option>

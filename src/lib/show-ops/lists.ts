@@ -53,18 +53,15 @@ function surnameOf(guestName: string | null | undefined): string {
 }
 
 /**
- * The office list's default order (Joel, 3 Nov 2026): partner type A–Z
- * (GYG, MHT Reception, MHT Web, Ticket Shops, Tour Ops…), then supplier name
- * A–Z, then surname. Used on the screen, the printed list and the Plan B pack.
+ * The office list's default order (Joel, 20 Dec 2026, same as the Door): partner
+ * name A–Z, then surname. Used on the screen, the printed/PDF list and the Plan B pack.
  */
-export function comparePartnerTypeThenSupplier(
-  a: { sales_channel?: string | null; supplier_name?: string | null; guest_name?: string | null },
-  b: { sales_channel?: string | null; supplier_name?: string | null; guest_name?: string | null },
+export function comparePartnerThenSurname(
+  a: { supplier_name?: string | null; guest_name?: string | null },
+  b: { supplier_name?: string | null; guest_name?: string | null },
 ): number {
-  const opts = { sensitivity: "base" } as const;
   return (
-    String(a.sales_channel ?? "").localeCompare(String(b.sales_channel ?? ""), undefined, opts) ||
-    String(a.supplier_name ?? "").localeCompare(String(b.supplier_name ?? ""), undefined, opts) ||
+    String(a.supplier_name ?? "").localeCompare(String(b.supplier_name ?? ""), undefined, { sensitivity: "base" }) ||
     surnameOf(a.guest_name).localeCompare(surnameOf(b.guest_name))
   );
 }
