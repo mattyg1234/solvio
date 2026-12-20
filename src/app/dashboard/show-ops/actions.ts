@@ -2123,6 +2123,9 @@ async function buildBookingFields(
   if (privateStay || pickupKind === "private") {
     private_accommodation = parsePrivateAccommodation(formData.get("private_accommodation"));
     private_zone = normaliseZone(formData.get("private_zone"));
+    // Own way with no listed hotel: nothing to pick up, so "Staying at" may be left
+    // blank and is saved as Unknown (Richard, 20 Dec 2026).
+    if (!hotelId && !private_accommodation && pickupKind === "own_way") private_accommodation = "unknown";
     if (pickupKind === "private") pickup_stop_name = privatePickupLabel(private_zone, private_accommodation);
   }
   if (!hotelId && !private_accommodation) {
