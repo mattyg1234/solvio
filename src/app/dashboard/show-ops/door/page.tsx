@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrivalPaxForm } from "@/components/show-ops/arrival-pax-form";
 import { BookingFlags } from "@/components/show-ops/booking-flags";
 import { DateIslandFilter } from "@/components/show-ops/date-island-filter";
+import { DoorListPay } from "@/components/show-ops/door-list-pay";
 import { DoorAutoRefresh } from "@/components/show-ops/door-auto-refresh";
 import { ListFlagButton } from "@/components/show-ops/list-flag-button";
 import { LocalTime } from "@/components/show-ops/local-time";
@@ -19,11 +20,13 @@ import {
   showOpsBookingPayView,
   showOpsDayName,
   showOpsDoorPayPhrase,
+  round2,
   surnameKey,
 } from "@/lib/show-ops/calc";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
 import { isoDateInTimeZone } from "@/lib/show-ops/digest";
-import { nightMoniesHref } from "@/lib/show-ops/night-monies";
+import { isDoorPayment, nightMoniesHref } from "@/lib/show-ops/night-monies";
+import type { ShowOpsCurrency } from "@/lib/show-ops/types";
 
 type DoorRow = {
   island: string | null;
@@ -55,6 +58,8 @@ type DoorRow = {
   invoice_id: string | null;
   supplier_name: string | null;
   proofUrl?: string | null;
+  /** What was taken at the Door, from the ledger, e.g. "€20.00 cash + €9.00 card". */
+  doorPaid?: string;
 };
 
 export default async function ShowOpsDoorPage({
@@ -121,6 +126,32 @@ export default async function ShowOpsDoorPage({
         if (data?.signedUrl) b.proofUrl = data.signedUrl;
       }),
   );
+
+  // Joel/Matty, 20 Dec: split payments. Say what was actually taken at the Door
+  // ("€20.00 cash + €9.00 card"), read from the ledger, not just the last method tapped.
+  const paidAtDoor = bookings.filter((b) => b.door_pay_method).map((b) => b.id);
+  if (paidAtDoor.length) {
+    const { data: doorPays } = await ctx.supabase
+      .from("show_booking_payments")
+      .select("booking_id,amount,method,note")
+      .in("booking_id", paidAtDoor);
+    const byId = new Map(bookings.map((b) => [b.id, b]));
+    const sums = new Map<string, { cash: number; card: number }>();
+    for (const p of doorPays ?? []) {
+      if (!isDoorPayment(p) || Number(p.amount) <= 0) continue;
+      const cur = sums.get(p.booking_id) ?? { cash: 0, card: 0 };
+      if (p.method === "cash") cur.cash += Number(p.amount);
+      else cur.card += Number(p.amount);
+      sums.set(p.booking_id, cur);
+    }
+    for (const [id, sum] of sums) {
+      const b = byId.get(id);
+      if (!b) continue;
+      const fmt = moneyFor(b.island);
+      const bits = [sum.cash > 0 ? `${fmt(sum.cash)} cash` : "", sum.card > 0 ? `${fmt(sum.card)} on card` : ""].filter(Boolean);
+      if (bits.length) b.doorPaid = bits.join(" + ");
+    }
+  }
 
   const showNames = [
     ...new Set([...(savedShows ?? []).map((p) => p.name), ...bookings.map((b) => b.show_name), showFilter].filter(Boolean)),
@@ -239,7 +270,7 @@ export default async function ShowOpsDoorPage({
                 </span>
               </h4>
               {g.rows.map((b) => (
-                <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />
+                <DoorCard key={b.id} row={b} money={moneyFor(b.island)} currency={showOpsCurrencyFor(ctx.config, b.island || island)} />
               ))}
             </div>
           ))
@@ -251,7 +282,7 @@ export default async function ShowOpsDoorPage({
       <section className="space-y-2">
         <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Arrived</h3>
         {inNow.length ? (
-          inNow.map((b) => <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />)
+          inNow.map((b) => <DoorCard key={b.id} row={b} money={moneyFor(b.island)} currency={showOpsCurrencyFor(ctx.config, b.island || island)} />)
         ) : (
           <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-500 ring-1 ring-slate-200">Nobody scanned in yet.</p>
         )}
@@ -261,7 +292,7 @@ export default async function ShowOpsDoorPage({
         <section className="space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">No-show</h3>
           {absent.map((b) => (
-            <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />
+            <DoorCard key={b.id} row={b} money={moneyFor(b.island)} currency={showOpsCurrencyFor(ctx.config, b.island || island)} />
           ))}
         </section>
       ) : null}
@@ -273,7 +304,7 @@ function partnerLabel(row: DoorRow): string {
   return row.supplier_name?.trim() || "No partner";
 }
 
-function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }) {
+function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) => string; currency: ShowOpsCurrency }) {
   const arrival = showOpsArrivalMark({
     adults: row.adults,
     children: row.children,
@@ -292,7 +323,7 @@ function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }
   });
   const inAt = formatShowOpsDoorTime(row.arrived_at);
   const due = pay.outstandingAmount != null && pay.outstandingAmount !== 0 ? money(pay.outstandingAmount) : null;
-  const payPhrase = showOpsDoorPayPhrase(row.door_pay_method);
+  const payPhrase = row.doorPaid || showOpsDoorPayPhrase(row.door_pay_method);
   // Invoice bookings are settled with the partner, never at the door.
   // Nothing owed (paid in full, partner deposit covers it, or a €0 booking): no pay buttons.
   const nothingDue = row.billing_mode === "deposit" && !(Number(row.balance_remaining) > 0.009);
@@ -360,9 +391,10 @@ function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }
           photo={false}
         />
         <TicketPhotoControl key={row.no_show_proof_path ?? "none"} bookingId={row.id} proofUrl={row.proofUrl ?? null} big />
+        {noDoorPay ? null : (
+          <DoorListPay bookingId={row.id} balance={round2(Number(row.balance_remaining) || 0)} currency={currency} />
+        )}
         <div className="flex flex-wrap gap-2">
-          <ListFlagButton bookingId={row.id} flag="cash" label="Paid cash" hide={noDoorPay} big />
-          <ListFlagButton bookingId={row.id} flag="card" label="Paid on card" hide={noDoorPay} tone="sky" big />
           <ListFlagButton bookingId={row.id} flag="cash" label="Undo cash" hide={row.door_pay_method !== "cash"} undo big />
           <ListFlagButton bookingId={row.id} flag="card" label="Undo card" hide={row.door_pay_method !== "card"} undo big />
         </div>

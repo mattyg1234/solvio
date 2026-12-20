@@ -94,7 +94,7 @@ import {
   type PrivateAccommodation,
 } from "@/lib/show-ops/private-pickup";
 import { tidyPhone } from "@/lib/phone-country";
-import { type ShowOpsBillingTier, type ShowOpsMemberRole, parseShowOpsPaymentMethod } from "@/lib/show-ops/types";
+import { type ShowOpsBillingTier, type ShowOpsCurrency, type ShowOpsMemberRole, parseShowOpsPaymentMethod } from "@/lib/show-ops/types";
 import type {
   ShowOpsBookingQuestion,
   ShowOpsBookingQuestionType,
@@ -290,12 +290,13 @@ export type TicketScanResult = {
   payDue?: boolean;
   /** The balance in the booking's own currency, e.g. "€34.00". */
   outstandingLabel?: string;
+  currency?: ShowOpsCurrency;
   /** Rich, 20 Dec: a minus balance (guest overpaid after an amendment) the Door can hand back in cash. */
   refundDue?: boolean;
   /** The refund in the booking's own currency, e.g. "€49.00" (shown as a positive amount). */
   refundLabel?: string;
   /** Check-in only: how the balance was taken (or the refund given) with this scan. */
-  paidWith?: "cash" | "card" | "refund_cash";
+  paidWith?: "cash" | "card" | "refund_cash" | "split";
   arrivedAt?: string | null;
   showDate?: string;
   island?: string;
@@ -331,6 +332,7 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
     outstanding,
     payDue,
     outstandingLabel: formatShowOpsMoney(outstanding, currency),
+    currency,
     refundDue,
     refundLabel: formatShowOpsMoney(Math.abs(outstanding), currency),
     showDate: booking.show_date as string,
@@ -393,14 +395,17 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
   // Joel, 20 Dec: "Paid cash" / "Paid on card" on the scan screen checks the party in
   // and takes the balance in one tap, so the queue doesn't wait while staff hunt the list.
   const payRaw = String(formData.get("pay_method") ?? "").trim();
-  const payMethod = payRaw === "cash" || payRaw === "card" || payRaw === "refund_cash" ? payRaw : null;
+  const payMethod =
+    payRaw === "cash" || payRaw === "card" || payRaw === "refund_cash" || payRaw === "split" ? payRaw : null;
   if (payRaw && !payMethod) return { ok: false, alreadyIn: false, ...base, message: "Choose cash or card." };
   if (payMethod === "refund_cash" && !base.refundDue) {
     return { ok: false, alreadyIn: false, ...base, message: "No refund is due on this booking." };
   }
-  if ((payMethod === "cash" || payMethod === "card") && !base.payDue) {
+  if ((payMethod === "cash" || payMethod === "card" || payMethod === "split") && !base.payDue) {
     return { ok: false, alreadyIn: false, ...base, message: "Nothing to take at the Door on this booking." };
   }
+  const split = payMethod === "split" ? parseDoorSplit(formData) : null;
+  if (split && "error" in split) return { ok: false, alreadyIn: false, ...base, message: split.error };
 
   const chosenRaw = String(formData.get("arrived_pax") ?? "").trim();
   const plan = scanArrivalPlanWithCount(
@@ -411,7 +416,7 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
   if (plan.kind === "already_in") {
     // Party already in but still owing (e.g. confirmed in earlier without paying): take the money now.
     if (payMethod) {
-      const paid = await takeDoorMoneyOnScan(ctx, booking, payMethod);
+      const paid = await takeDoorMoneyOnScan(ctx, booking, payMethod, split && !("error" in split) ? split.parts : null);
       if (!paid.ok) return { ok: false, alreadyIn: true, ...base, message: paid.message };
       revalidateShowOps();
       return {
@@ -466,9 +471,9 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
 
   // The guests are in. Take the balance too when the door chose cash or card.
   let paidNote = "";
-  let paidWith: "cash" | "card" | "refund_cash" | undefined;
+  let paidWith: "cash" | "card" | "refund_cash" | "split" | undefined;
   if (payMethod) {
-    const paid = await takeDoorMoneyOnScan(ctx, booking, payMethod);
+    const paid = await takeDoorMoneyOnScan(ctx, booking, payMethod, split && !("error" in split) ? split.parts : null);
     if (!paid.ok) {
       revalidateShowOps();
       return {
@@ -510,22 +515,38 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
   };
 }
 
-/**
- * The Door list's Paid cash / Paid on card, from the scan screen: the whole balance
- * into the ledger with the same "Door · paid …" note, so the monies sheet and reports
- * count it the same. door_pay_method is claimed first, so two phones can't both take it.
- */
+type DoorPart = { method: "cash" | "card"; amount: number };
+
+/** Split payment boxes: cash and card amounts, at least one above zero. Checked against the balance later. */
+function parseDoorSplit(formData: FormData): { parts: DoorPart[] } | { error: string } {
+  const read = (k: string) => {
+    const t = String(formData.get(k) ?? "").trim().replace(/[€£\s]/g, "").replace(",", ".");
+    return t ? round2(Number(t)) : 0;
+  };
+  const cash = read("cash_amount");
+  const card = read("card_amount");
+  if (!Number.isFinite(cash) || !Number.isFinite(card) || cash < 0 || card < 0) {
+    return { error: "Type the cash and card amounts, e.g. 20 and 9." };
+  }
+  const parts: DoorPart[] = [];
+  if (cash > 0) parts.push({ method: "cash", amount: cash });
+  if (card > 0) parts.push({ method: "card", amount: card });
+  if (!parts.length) return { error: "Type how much was paid by cash and by card." };
+  return { parts };
+}
+
 async function takeDoorMoneyOnScan(
   ctx: Awaited<ReturnType<typeof requireShowOpsContext>>,
-  booking: Parameters<typeof takeDoorPaymentOnScan>[1],
-  method: "cash" | "card" | "refund_cash",
+  booking: Parameters<typeof takeDoorPayments>[1],
+  method: "cash" | "card" | "refund_cash" | "split",
+  splitParts: DoorPart[] | null = null,
 ): Promise<{ ok: true; phrase: string } | { ok: false; message: string }> {
   if (method === "refund_cash") {
     const r = await giveDoorRefundOnScan(ctx, booking);
     return r.ok ? { ok: true, phrase: `${r.label} refunded cash` } : r;
   }
-  const r = await takeDoorPaymentOnScan(ctx, booking, method);
-  return r.ok ? { ok: true, phrase: `${r.label} paid ${method === "cash" ? "cash" : "on card"}` } : r;
+  const r = await takeDoorPayments(ctx, booking, method === "split" ? (splitParts ?? []) : method);
+  return r.ok ? { ok: true, phrase: r.phrase } : r;
 }
 
 /**
@@ -538,7 +559,7 @@ async function takeDoorMoneyOnScan(
  */
 async function giveDoorRefundOnScan(
   ctx: Awaited<ReturnType<typeof requireShowOpsContext>>,
-  booking: Parameters<typeof takeDoorPaymentOnScan>[1],
+  booking: Parameters<typeof takeDoorPayments>[1],
 ): Promise<{ ok: true; label: string } | { ok: false; message: string }> {
   const paidSum = await paidOnBooking(ctx.supabase, booking);
   const { balance } = paymentStatusAfter(Number(booking.total_cost), paidSum);
@@ -561,7 +582,13 @@ async function giveDoorRefundOnScan(
   return { ok: true, label: formatShowOpsMoney(refund, showOpsCurrencyFor(ctx.config, booking.island ?? null)) };
 }
 
-async function takeDoorPaymentOnScan(
+/**
+ * The Door's Paid cash / Paid on card / Split, from the scan screen or the list:
+ * the balance into the ledger with a "Door · …" note, so the monies sheet and
+ * reports count it. A split must add up to the balance. door_pay_method is claimed
+ * first, so two phones can't both take the money (a split records the bigger part).
+ */
+async function takeDoorPayments(
   ctx: Awaited<ReturnType<typeof requireShowOpsContext>>,
   booking: {
     id: string;
@@ -570,34 +597,53 @@ async function takeDoorPaymentOnScan(
     balance_remaining: number | string | null;
     legacy_id?: string | number | null;
   },
-  method: "cash" | "card",
-): Promise<{ ok: true; label: string } | { ok: false; message: string }> {
+  what: "cash" | "card" | DoorPart[],
+): Promise<{ ok: true; label: string; phrase: string } | { ok: false; message: string }> {
   const paidSum = await paidOnBooking(ctx.supabase, booking);
   const { balance: outstanding } = paymentStatusAfter(Number(booking.total_cost), paidSum);
   if (!(outstanding > 0.009)) return { ok: false, message: "Nothing left to pay on this booking." };
+  const currency = showOpsCurrencyFor(ctx.config, booking.island ?? null);
+  const fmt = (n: number) => formatShowOpsMoney(n, currency);
+  const isSplit = Array.isArray(what);
+  const parts: DoorPart[] = isSplit ? what : [{ method: what, amount: round2(outstanding) }];
+  if (isSplit) {
+    const sum = round2(parts.reduce((n, p) => n + p.amount, 0));
+    if (Math.abs(sum - outstanding) > 0.009) {
+      return { ok: false, message: `Cash + card must add up to ${fmt(outstanding)} (they add up to ${fmt(sum)}).` };
+    }
+  }
+  const main = [...parts].sort((a, b) => b.amount - a.amount)[0].method;
   const now = new Date().toISOString();
   const { data: claimed, error: claimErr } = await ctx.supabase
     .from("show_bookings")
-    .update({ door_pay_method: method, updated_at: now, updated_by: ctx.user.id, list_checked_by: ctx.user.id })
+    .update({ door_pay_method: main, updated_at: now, updated_by: ctx.user.id, list_checked_by: ctx.user.id })
     .eq("id", booking.id)
     .eq("business_id", ctx.business.id)
     .is("door_pay_method", null)
     .select("id");
   if (claimErr) return { ok: false, message: claimErr.message };
   if (!claimed?.length) return { ok: false, message: "A payment was already taken on this booking." };
-  const { error: payErr } = await ctx.supabase.from("show_booking_payments").insert({
-    business_id: ctx.business.id,
-    booking_id: booking.id,
-    amount: outstanding,
-    method,
-    created_by: ctx.user.id,
-    note: method === "cash" ? "Door · paid cash" : "Door · paid card",
-  });
-  if (payErr) {
-    await ctx.supabase.from("show_bookings").update({ door_pay_method: null }).eq("id", booking.id).eq("business_id", ctx.business.id);
-    return { ok: false, message: payErr.message };
+  let done = 0;
+  for (const p of parts) {
+    const { error } = await ctx.supabase.from("show_booking_payments").insert({
+      business_id: ctx.business.id,
+      booking_id: booking.id,
+      amount: p.amount,
+      method: p.method,
+      created_by: ctx.user.id,
+      note: `Door · ${isSplit ? "split" : "paid"} ${p.method}`,
+    });
+    if (error) {
+      if (done === 0) {
+        await ctx.supabase.from("show_bookings").update({ door_pay_method: null }).eq("id", booking.id).eq("business_id", ctx.business.id);
+        return { ok: false, message: error.message };
+      }
+      return { ok: false, message: `The cash part saved but the card part didn't (${error.message}). Ask the office to add it.` };
+    }
+    done += 1;
   }
-  return { ok: true, label: formatShowOpsMoney(outstanding, showOpsCurrencyFor(ctx.config, booking.island ?? null)) };
+  const phrase = parts.map((p) => `${fmt(p.amount)} ${p.method === "cash" ? "cash" : "card"}`).join(" + ");
+  return { ok: true, label: fmt(outstanding), phrase: `paid ${phrase}` };
 }
 
 /** The signed-in person's own display name — drives "Welcome back, Joel" and the sidebar card. */
@@ -1544,6 +1590,22 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
     updated_by: ctx.user.id,
     list_checked_by: ctx.user.id,
   };
+  if (flag === "split") {
+    // Joel/Matty, 20 Dec: a group splits the balance between cash and card.
+    const split = parseDoorSplit(formData);
+    if ("error" in split) throw new Error(split.error);
+    const taken = await takeDoorPayments(ctx, booking, split.parts);
+    if (!taken.ok) throw new Error(taken.message);
+    if (!booking.arrived_at && !booking.no_show) {
+      await ctx.supabase
+        .from("show_bookings")
+        .update({ arrived_at: now, updated_at: now, updated_by: ctx.user.id, list_checked_by: ctx.user.id })
+        .eq("id", bookingId)
+        .eq("business_id", ctx.business.id);
+    }
+    revalidateShowOps();
+    return;
+  }
   if (flag === "arrived") {
     const turningOn = !booking.arrived_at;
     Object.assign(patch, arrivalFlagPatch(turningOn ? booked : null, booked, now, turningOn ? booking.arrived_at : null));
