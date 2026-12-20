@@ -4,7 +4,6 @@ import { ArrivalPaxForm } from "@/components/show-ops/arrival-pax-form";
 import { BookingFlags } from "@/components/show-ops/booking-flags";
 import { DateIslandFilter } from "@/components/show-ops/date-island-filter";
 import { DoorAutoRefresh } from "@/components/show-ops/door-auto-refresh";
-import { DoorSearch } from "@/components/show-ops/door-search";
 import { ListFlagButton } from "@/components/show-ops/list-flag-button";
 import { LocalTime } from "@/components/show-ops/local-time";
 import { NightMoniesPrompt } from "@/components/show-ops/night-monies-prompt";
@@ -198,8 +197,6 @@ export default async function ShowOpsDoorPage({
         </span>
       </p>
 
-      <DoorSearch />
-
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Waiting</h3>
@@ -230,7 +227,7 @@ export default async function ShowOpsDoorPage({
           </p>
         ) : waiting.length ? (
           waitingGroups.map((g) => (
-            <div key={g.partner || "all"} data-door-group className="space-y-2">
+            <div key={g.partner || "all"} className="space-y-2">
               {g.partner ? (
                 <h4 className="pt-1 text-sm font-semibold text-slate-700">
                   {g.partner} <span className="font-normal text-slate-400">· {g.rows.length}</span>
@@ -297,7 +294,6 @@ function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }
   return (
     <article
       id={`door-${row.id}`}
-      data-door-search={[row.guest_name, row.booking_ref, row.hotel_name, row.supplier_name].filter(Boolean).join(" ").toLowerCase()}
       className={`rounded-2xl px-4 py-3 ring-1 ${
         arrival.status === "all_in"
           ? "bg-emerald-50/80 ring-emerald-200"
