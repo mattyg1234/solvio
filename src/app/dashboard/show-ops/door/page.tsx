@@ -4,6 +4,7 @@ import { ArrivalPaxForm } from "@/components/show-ops/arrival-pax-form";
 import { BookingFlags } from "@/components/show-ops/booking-flags";
 import { DateIslandFilter } from "@/components/show-ops/date-island-filter";
 import { DoorListPay } from "@/components/show-ops/door-list-pay";
+import { DoorListRefund } from "@/components/show-ops/door-list-refund";
 import { DoorAutoRefresh } from "@/components/show-ops/door-auto-refresh";
 import { ListFlagButton } from "@/components/show-ops/list-flag-button";
 import { LocalTime } from "@/components/show-ops/local-time";
@@ -398,6 +399,9 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
         {noDoorPay ? null : (
           <DoorListPay bookingId={row.id} balance={round2(Number(row.balance_remaining) || 0)} currency={currency} />
         )}
+        {row.billing_mode === "deposit" && Number(row.balance_remaining) < -0.009 && arrival.status !== "absent" ? (
+          <DoorListRefund bookingId={row.id} refund={round2(-Number(row.balance_remaining))} currency={currency} />
+        ) : null}
         <div className="flex flex-wrap gap-2">
           {/* A deposit booking's Door payment is in the ledger and can't be undone here (the action refuses), so no Undo. */}
           <ListFlagButton bookingId={row.id} flag="cash" label="Undo cash" hide={row.door_pay_method !== "cash" || row.billing_mode === "deposit"} undo big />

@@ -1580,7 +1580,7 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
 
   const { data: booking } = await ctx.supabase
     .from("show_bookings")
-    .select("id,legacy_id,cancelled_at,arrived_at,arrived_pax,door_pay_method,no_show,billing_mode,total_cost,balance_remaining,adults,children,infants,supplier_id,invoice_id,no_show_charge")
+    .select("id,island,legacy_id,cancelled_at,arrived_at,arrived_pax,door_pay_method,no_show,billing_mode,total_cost,balance_remaining,adults,children,infants,supplier_id,invoice_id,no_show_charge")
     .eq("id", bookingId)
     .eq("business_id", ctx.business.id)
     .maybeSingle();
@@ -1594,6 +1594,13 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
     updated_by: ctx.user.id,
     list_checked_by: ctx.user.id,
   };
+  if (flag === "refund_cash") {
+    // Rich/Joel, 20 Dec: give a refund due back in cash from the Door card too, not only the scan.
+    const r = await giveDoorRefundOnScan(ctx, booking);
+    if (!r.ok) throw new Error(r.message);
+    revalidateShowOps();
+    return;
+  }
   if (flag === "split") {
     // Joel/Matty, 20 Dec: a group splits the balance between cash and card.
     const split = parseDoorSplit(formData);
