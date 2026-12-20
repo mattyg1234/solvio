@@ -1396,8 +1396,11 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
       // Ledger plus the imported opening balance — a paid-in-Lanzasoft guest owes the remainder, not the full ticket.
       const paidSum = await paidOnBooking(ctx.supabase, booking);
       const { balance: outstanding } = paymentStatusAfter(Number(booking.total_cost), paidSum);
-      if (outstanding <= 0) throw new Error("Nothing due on this booking.");
-      if (outstanding > 0) {
+      if (outstanding <= 0) {
+        // Already paid in full (or a €0 booking): there is nothing to take at the door.
+        // Don't stop the door with an error page; just check the guest in, with no payment.
+        delete patch.door_pay_method;
+      } else {
         const { error: payErr } = await ctx.supabase.from("show_booking_payments").insert({
           business_id: ctx.business.id,
           booking_id: bookingId,

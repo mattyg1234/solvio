@@ -294,7 +294,11 @@ function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }
   const due = pay.outstandingAmount != null && pay.outstandingAmount !== 0 ? money(pay.outstandingAmount) : null;
   const payPhrase = showOpsDoorPayPhrase(row.door_pay_method);
   // Invoice bookings are settled with the partner, never at the door.
-  const noDoorPay = Boolean(row.door_pay_method || arrival.status === "absent" || row.billing_mode === "invoice");
+  // Nothing owed (paid in full, partner deposit covers it, or a €0 booking): no pay buttons.
+  const nothingDue = row.billing_mode === "deposit" && !(Number(row.balance_remaining) > 0.009);
+  const noDoorPay = Boolean(
+    row.door_pay_method || arrival.status === "absent" || row.billing_mode === "invoice" || nothingDue,
+  );
 
   return (
     <article
