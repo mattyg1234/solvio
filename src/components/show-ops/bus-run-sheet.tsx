@@ -241,7 +241,7 @@ export function BusRunSheet({
       return `"${safe.replace(/"/g, '""')}"`;
     };
     const lines = [
-      ["Stop order", "Pick-up time", "Stop", "Island", "Booking ref", "Guest", "Hotel", "Pax", "Mobile", "Dietary"]
+      ["Stop order", "Pick-up time", "Stop", "Island", "Booking ref", "Guest", "Hotel", "Pax", "Mobile"]
         .map(cell)
         .join(","),
     ];
@@ -258,7 +258,6 @@ export function BusRunSheet({
             r.hotel_name || "",
             formatShowOpsPax(r.adults, r.children, r.infants),
             r.guest_mobile || "",
-            r.dietary_required ? r.dietary_notes || "Yes" : "",
           ]
             .map(cell)
             .join(","),
@@ -480,7 +479,6 @@ export function BusRunSheet({
                 <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
                   <span className="font-mono">{b.booking_ref}</span>
                   {b.guest_mobile ? <span>{b.guest_mobile}</span> : null}
-                  {b.dietary_required ? <span className="font-medium text-amber-800">{b.dietary_notes || "Diet"}</span> : null}
                 </div>
                 <div className="mt-2 border-t border-black/5 pt-2">
                   <BusPickupSelect
@@ -501,7 +499,6 @@ export function BusRunSheet({
                 <SortTh label="Hotel" k="hotel" sortKeys={sortKeys} sortHref={sortHref} />
                 <th className="px-3 py-2">Pax</th>
                 <th className="px-3 py-2">Mobile</th>
-                <SortTh label="Diet" k="diet" sortKeys={sortKeys} sortHref={sortHref} />
                 <th className="px-3 py-2 print:hidden">Move stop</th>
               </tr>
             </thead>
@@ -528,7 +525,6 @@ export function BusRunSheet({
                   <td className="px-3 py-1.5">{b.hotel_name || "—"}</td>
                   <td className="px-3 py-1.5">{formatShowOpsPax(b.adults, b.children, b.infants)}</td>
                   <td className="px-3 py-1.5">{b.guest_mobile || "—"}</td>
-                  <td className="px-3 py-1.5">{b.dietary_required ? b.dietary_notes || "Yes" : ""}</td>
                   <td className="px-3 py-1.5">
                     <BusPickupSelect
                       bookingId={b.id}
