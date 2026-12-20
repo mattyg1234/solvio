@@ -70,7 +70,7 @@ export default async function ShowOpsDoorPage({
   const island = sp.island || "";
   const showFilter = sp.show || "";
   // Matty, 20 Dec: pick one partner booked on the night, or All (default).
-  const partnerFilter = sp.partner || "";
+  const partnerParam = sp.partner || "";
   // Money is shown in each booking's own island currency (UK legs in pounds), not the filter's.
   const moneyFor = (rowIsland: string | null | undefined) => (n: number) =>
     formatShowOpsMoney(n, showOpsCurrencyFor(ctx.config, rowIsland || island));
@@ -99,6 +99,8 @@ export default async function ShowOpsDoorPage({
   const nightPartners = [...new Set(nightBookings.map(partnerLabel))].sort((a, b) =>
     a.localeCompare(b, undefined, { sensitivity: "base" }),
   );
+  // A partner with nothing booked tonight falls back to All, so the door never shows an empty "everyone is in".
+  const partnerFilter = nightPartners.includes(partnerParam) ? partnerParam : "";
   const bookings = nightBookings.filter((b) => !partnerFilter || partnerLabel(b) === partnerFilter);
   const partnerHref = (partner: string) => {
     const qs = new URLSearchParams({ date });
