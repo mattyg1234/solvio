@@ -53,6 +53,7 @@ type DoorRow = {
   no_show_charge: "charge" | "write_off" | null;
   no_show_proof_path: string | null;
   invoice_id: string | null;
+  supplier_name: string | null;
   proofUrl?: string | null;
 };
 
@@ -76,7 +77,7 @@ export default async function ShowOpsDoorPage({
   let query = ctx.supabase
     .from("show_bookings")
     .select(
-      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,no_show_charge,no_show_proof_path,invoice_id",
+      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,no_show_charge,no_show_proof_path,invoice_id,supplier_name",
     )
     .eq("business_id", ctx.business.id)
     .eq("show_date", date)
@@ -112,7 +113,18 @@ export default async function ShowOpsDoorPage({
 
   const waiting = bookings
     .filter((b) => !b.arrived_at && !b.no_show)
-    .sort((a, b) => surnameKey(a.guest_name).localeCompare(surnameKey(b.guest_name)));
+    // Joel, 20 Dec: grouped by partner (TFS Reception, Get Your Guide…), then surname.
+    .sort(
+      (a, b) =>
+        partnerLabel(a).localeCompare(partnerLabel(b), undefined, { sensitivity: "base" }) ||
+        surnameKey(a.guest_name).localeCompare(surnameKey(b.guest_name)),
+    );
+  const waitingGroups: Array<{ partner: string; rows: DoorRow[] }> = [];
+  for (const b of waiting) {
+    const last = waitingGroups[waitingGroups.length - 1];
+    if (last && last.partner.toLowerCase() === partnerLabel(b).toLowerCase()) last.rows.push(b);
+    else waitingGroups.push({ partner: partnerLabel(b), rows: [b] });
+  }
   const inNow = bookings
     .filter((b) => b.arrived_at)
     .sort((a, b) => String(b.arrived_at).localeCompare(String(a.arrived_at)));
@@ -181,7 +193,16 @@ export default async function ShowOpsDoorPage({
             The door list could not be loaded: {loadError} Refresh before checking anyone in.
           </p>
         ) : waiting.length ? (
-          waiting.map((b) => <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />)
+          waitingGroups.map((g) => (
+            <div key={g.partner} className="space-y-2">
+              <h4 className="pt-1 text-sm font-semibold text-slate-700">
+                {g.partner} <span className="font-normal text-slate-400">· {g.rows.length}</span>
+              </h4>
+              {g.rows.map((b) => (
+                <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />
+              ))}
+            </div>
+          ))
         ) : (
           <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">Everyone on this list is in.</p>
         )}
@@ -206,6 +227,10 @@ export default async function ShowOpsDoorPage({
       ) : null}
     </div>
   );
+}
+
+function partnerLabel(row: DoorRow): string {
+  return row.supplier_name?.trim() || "No partner";
 }
 
 function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }) {
