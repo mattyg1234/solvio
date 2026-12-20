@@ -53,6 +53,7 @@ type DoorRow = {
   no_show_charge: "charge" | "write_off" | null;
   no_show_proof_path: string | null;
   invoice_id: string | null;
+  supplier_name: string | null;
   proofUrl?: string | null;
 };
 
@@ -61,13 +62,15 @@ export default async function ShowOpsDoorPage({
 }: {
   // `slot` is still accepted from old links and bookmarks but ignored: there is
   // one show a night now, and the Door shows every booking for that night.
-  searchParams: Promise<{ date?: string; island?: string; show?: string; slot?: string }>;
+  searchParams: Promise<{ date?: string; island?: string; show?: string; slot?: string; partner?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireShowOpsPage("door");
   const date = sp.date || isoDateInTimeZone(new Date(), "Atlantic/Canary");
   const island = sp.island || "";
   const showFilter = sp.show || "";
+  // Matty, 20 Dec: pick one partner booked on the night, or All (default).
+  const partnerParam = sp.partner || "";
   // Money is shown in each booking's own island currency (UK legs in pounds), not the filter's.
   const moneyFor = (rowIsland: string | null | undefined) => (n: number) =>
     formatShowOpsMoney(n, showOpsCurrencyFor(ctx.config, rowIsland || island));
@@ -76,7 +79,7 @@ export default async function ShowOpsDoorPage({
   let query = ctx.supabase
     .from("show_bookings")
     .select(
-      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,no_show_charge,no_show_proof_path,invoice_id",
+      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,no_show_charge,no_show_proof_path,invoice_id,supplier_name",
     )
     .eq("business_id", ctx.business.id)
     .eq("show_date", date)
@@ -92,7 +95,20 @@ export default async function ShowOpsDoorPage({
   // A failed read must look like a failure at the door, never like "everyone is in".
   const loadError = bookingsError ? bookingsError.message : (bookingRows ?? []).length >= 2000 ? "This night has more than 2,000 bookings; the list is cut off. Filter by island or show." : null;
 
-  const bookings = ((bookingRows ?? []) as DoorRow[]).filter((b) => !showFilter || b.show_name === showFilter);
+  const nightBookings = ((bookingRows ?? []) as DoorRow[]).filter((b) => !showFilter || b.show_name === showFilter);
+  const nightPartners = [...new Set(nightBookings.map(partnerLabel))].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+  // A partner with nothing booked tonight falls back to All, so the door never shows an empty "everyone is in".
+  const partnerFilter = nightPartners.includes(partnerParam) ? partnerParam : "";
+  const bookings = nightBookings.filter((b) => !partnerFilter || partnerLabel(b) === partnerFilter);
+  const partnerHref = (partner: string) => {
+    const qs = new URLSearchParams({ date });
+    if (island) qs.set("island", island);
+    if (showFilter) qs.set("show", showFilter);
+    if (partner) qs.set("partner", partner);
+    return `/dashboard/show-ops/door?${qs.toString()}`;
+  };
 
   // Sign any ticket photos so the door card can link them.
   await Promise.all(
@@ -112,7 +128,18 @@ export default async function ShowOpsDoorPage({
 
   const waiting = bookings
     .filter((b) => !b.arrived_at && !b.no_show)
-    .sort((a, b) => surnameKey(a.guest_name).localeCompare(surnameKey(b.guest_name)));
+    // Joel, 20 Dec: grouped by partner (TFS Reception, Get Your Guide…), then surname.
+    .sort(
+      (a, b) =>
+        partnerLabel(a).localeCompare(partnerLabel(b), undefined, { sensitivity: "base" }) ||
+        surnameKey(a.guest_name).localeCompare(surnameKey(b.guest_name)),
+    );
+  const waitingGroups: Array<{ partner: string; rows: DoorRow[] }> = [];
+  for (const b of waiting) {
+    const last = waitingGroups[waitingGroups.length - 1];
+    if (last && last.partner.toLowerCase() === partnerLabel(b).toLowerCase()) last.rows.push(b);
+    else waitingGroups.push({ partner: partnerLabel(b), rows: [b] });
+  }
   const inNow = bookings
     .filter((b) => b.arrived_at)
     .sort((a, b) => String(b.arrived_at).localeCompare(String(a.arrived_at)));
@@ -123,7 +150,7 @@ export default async function ShowOpsDoorPage({
   const moniesOpen = nightIslands.filter((name) => moniesStatus.get(name) !== "completed");
   const moniesTarget = island || (moniesOpen.length === 1 ? moniesOpen[0] : "");
   const moniesHref = moniesTarget ? nightMoniesHref(date, moniesTarget) : `/dashboard/show-ops/door/monies?date=${encodeURIComponent(date)}`;
-  const showMoniesPrompt = !loadError && !showFilter && bookings.length > 0 && waiting.length === 0 && moniesOpen.length > 0;
+  const showMoniesPrompt = !loadError && !showFilter && !partnerFilter && bookings.length > 0 && waiting.length === 0 && moniesOpen.length > 0;
   const waitingPax = waiting.reduce((n, b) => n + b.adults + b.children + b.infants, 0);
   const inPax = inNow.reduce((n, b) => n + (b.arrived_pax ?? b.adults + b.children + b.infants), 0);
 
@@ -154,7 +181,8 @@ export default async function ShowOpsDoorPage({
       <DoorTicketScanner date={date} island={island} />
 
       <DateIslandFilter
-        key={`${date}:${island}:${showFilter}`}
+        key={`${date}:${island}:${showFilter}:${partnerFilter}`}
+        extra={partnerFilter ? { partner: partnerFilter } : {}}
         basePath="/dashboard/show-ops/door"
         date={date}
         island={island}
@@ -164,6 +192,26 @@ export default async function ShowOpsDoorPage({
         includeShow
         touch
       />
+
+      {nightPartners.length > 1 || partnerFilter ? (
+        <nav aria-label="Partner" className="flex flex-wrap gap-2">
+          {["", ...nightPartners].map((partner) => {
+            const active = partner === partnerFilter;
+            return (
+              <Link
+                key={partner || "all"}
+                href={partnerHref(partner)}
+                aria-current={active ? "true" : undefined}
+                className={`inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold ring-1 ${
+                  active ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-300"
+                }`}
+              >
+                {partner || "All partners"}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
 
       <p className="text-sm font-medium text-slate-600">
         {waiting.length + inNow.length + absent.length} bookings · {waitingPax + inPax} people
@@ -181,7 +229,20 @@ export default async function ShowOpsDoorPage({
             The door list could not be loaded: {loadError} Refresh before checking anyone in.
           </p>
         ) : waiting.length ? (
-          waiting.map((b) => <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />)
+          waitingGroups.map((g) => (
+            <div key={g.partner} className="space-y-2 pt-2 first:pt-0">
+              <h4 className="flex items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-2.5 text-white shadow-sm">
+                <span className="truncate text-base font-bold">{g.partner}</span>
+                <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-sm font-semibold">
+                  {g.rows.length} {g.rows.length === 1 ? "booking" : "bookings"} ·{" "}
+                  {g.rows.reduce((n, b) => n + b.adults + b.children + b.infants, 0)} pax
+                </span>
+              </h4>
+              {g.rows.map((b) => (
+                <DoorCard key={b.id} row={b} money={moneyFor(b.island)} />
+              ))}
+            </div>
+          ))
         ) : (
           <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">Everyone on this list is in.</p>
         )}
@@ -206,6 +267,10 @@ export default async function ShowOpsDoorPage({
       ) : null}
     </div>
   );
+}
+
+function partnerLabel(row: DoorRow): string {
+  return row.supplier_name?.trim() || "No partner";
 }
 
 function DoorCard({ row, money }: { row: DoorRow; money: (n: number) => string }) {
