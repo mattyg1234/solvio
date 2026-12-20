@@ -1894,7 +1894,9 @@ export async function upsertHotelAction(formData: FormData): Promise<void> {
     name: String(formData.get("name") ?? "").trim(),
     island: String(formData.get("island") ?? "").trim(),
     bus_stop_id: String(formData.get("bus_stop_id") ?? "").trim() || null,
-    active: String(formData.get("active") ?? "1") === "1",
+    // An unticked checkbox sends nothing, so on an edit "missing" means OFF.
+    // (Defaulting to "1" made Active impossible to switch off — Joel, 20 Dec 2026.)
+    active: id ? formData.get("active") === "1" : formData.get("active") !== "0",
     updated_at: new Date().toISOString(),
   };
   if (!row.name || !row.island) redirectMaster(tab, { error: "Hotel name and island required." });
