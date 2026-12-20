@@ -195,7 +195,7 @@ export default async function ShowOpsDoorPage({
         ) : waiting.length ? (
           waitingGroups.map((g) => (
             <div key={g.partner} className="space-y-2 pt-2 first:pt-0">
-              <h4 className="flex items-center justify-between gap-3 rounded-xl bg-[var(--show-ops-primary,#7c3aed)] px-4 py-2.5 text-white shadow-sm">
+              <h4 className="flex items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-2.5 text-white shadow-sm">
                 <span className="truncate text-base font-bold">{g.partner}</span>
                 <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-sm font-semibold">
                   {g.rows.length} {g.rows.length === 1 ? "booking" : "bookings"} ·{" "}
