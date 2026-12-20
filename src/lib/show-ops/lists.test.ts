@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import {
   clickNightListSort,
-  comparePartnerTypeThenSupplier,
+  comparePartnerThenSurname,
   parseNightListSort,
   parseNightListViews,
   toggleNightListView,
@@ -28,7 +28,7 @@ test("sort: extra clicks stack columns", () => {
   assert.deepEqual(clickNightListSort(["name", "supplier"], "hotel"), ["hotel", "name", "supplier"]);
 });
 
-test("office list order: partner type A–Z, then supplier A–Z, then surname (Joel, 3 Nov)", () => {
+test("office list order: partner name A–Z, then surname (Joel, 20 Dec)", () => {
   const rows = [
     { sales_channel: "Tour Ops", supplier_name: "TFS Tui", guest_name: "Ann Zed" },
     { sales_channel: "MHT Web", supplier_name: "TFS Web Booking", guest_name: "Bob Young" },
@@ -36,6 +36,6 @@ test("office list order: partner type A–Z, then supplier A–Z, then surname (
     { sales_channel: "MHT Web", supplier_name: "ACE Web Booking", guest_name: "Dan West" },
     { sales_channel: "MHT Web", supplier_name: "ACE Web Booking", guest_name: "Eve Adams" },
   ];
-  const order = [...rows].sort(comparePartnerTypeThenSupplier).map((r) => r.guest_name);
-  assert.deepEqual(order, ["Cat Xu", "Eve Adams", "Dan West", "Bob Young", "Ann Zed"]);
+  const order = [...rows].sort(comparePartnerThenSurname).map((r) => r.guest_name);
+  assert.deepEqual(order, ["Eve Adams", "Dan West", "Cat Xu", "Ann Zed", "Bob Young"]);
 });
