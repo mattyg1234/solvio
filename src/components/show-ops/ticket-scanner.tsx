@@ -251,7 +251,15 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
         </div>
       ) : null}
       {stage ? (
-        <div className={cn("rounded-2xl bg-amber-50 p-4 ring-2 ring-amber-400", door ? "" : "mt-3")}>
+        // Joel, 20 Dec: a real pop-up over the whole screen, so every button shows
+        // straight away instead of sitting under the camera in the pinned scan box.
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${stage.ticket.guestName ?? "Ticket"} ${stage.ticket.bookingRef ?? ""}`}
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3"
+        >
+        <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-amber-50 p-4 shadow-2xl ring-2 ring-amber-400">
           <p className={cn("font-semibold text-slate-900", door ? "text-lg" : "text-base")}>
             {stage.ticket.guestName} · {stage.ticket.bookingRef}
           </p>
@@ -400,6 +408,7 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
               </button>
             </div>
           )}
+        </div>
         </div>
       ) : null}
       {result ? (
