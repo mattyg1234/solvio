@@ -176,8 +176,9 @@ export default async function ShowOpsDoorPage({
       <DoorTicketScanner date={date} island={island} />
 
       <DateIslandFilter
-        key={`${date}:${island}:${showFilter}`}
+        key={`${date}:${island}:${showFilter}:${sortBy}`}
         basePath="/dashboard/show-ops/door"
+        extra={sortBy === "partner" ? { sort: "partner" } : {}}
         date={date}
         island={island}
         islands={ctx.config.islands}
