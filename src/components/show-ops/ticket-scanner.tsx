@@ -42,7 +42,7 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
         setStage({ raw, ticket: res, count: res.booked });
         return;
       }
-      if (res.ok && res.alreadyIn && res.payDue) {
+      if (res.ok && res.alreadyIn && (res.payDue || res.refundDue)) {
         // Already in but still owing: offer the pay buttons straight away.
         setResult(null);
         setStage({ raw, ticket: res, count: res.arrivedPax || res.booked || 1 });
@@ -53,7 +53,7 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
     });
   }
 
-  function confirmHeadcount(payMethod?: "cash" | "card") {
+  function confirmHeadcount(payMethod?: "cash" | "card" | "refund_cash") {
     if (!stage) return;
     const fd = new FormData();
     fd.set("scan", stage.raw);
@@ -257,8 +257,14 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
           {stage.ticket.payDue ? (
             // Joel, 20 Dec: money owing is the first thing the door sees, so it's taken with the check-in.
             <div className="mt-3 rounded-xl bg-rose-600 px-4 py-3 text-white">
-              <p className="text-xs font-bold uppercase tracking-wide text-rose-100">Balance to pay now</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-rose-100">Balance outstanding</p>
               <p className="text-3xl font-black tabular-nums">{stage.ticket.outstandingLabel}</p>
+            </div>
+          ) : stage.ticket.refundDue ? (
+            // Rich, 20 Dec: any money matter pops up here, a refund due included.
+            <div className="mt-3 rounded-xl bg-violet-700 px-4 py-3 text-white">
+              <p className="text-xs font-bold uppercase tracking-wide text-violet-100">Refund due to guest</p>
+              <p className="text-3xl font-black tabular-nums">{stage.ticket.refundLabel}</p>
             </div>
           ) : null}
           {stage.ticket.alreadyIn ? null : (
@@ -292,7 +298,45 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
               </div>
             </>
           )}
-          {stage.ticket.payDue ? (
+          {stage.ticket.refundDue ? (
+            <div className="mt-3 space-y-2">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => confirmHeadcount("refund_cash")}
+                className="min-h-14 w-full rounded-2xl bg-violet-700 px-3 text-base font-bold leading-tight text-white disabled:opacity-60"
+              >
+                {pending
+                  ? "Saving…"
+                  : stage.ticket.alreadyIn
+                    ? `Refunded ${stage.ticket.refundLabel} cash`
+                    : `Refunded cash · ${stage.count} in`}
+              </button>
+              <div className="flex gap-2">
+                {stage.ticket.alreadyIn ? null : (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => confirmHeadcount()}
+                    className="min-h-12 flex-1 rounded-2xl bg-white px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 disabled:opacity-60"
+                  >
+                    {`${stage.count} in, no refund now`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setStage(null);
+                    lastScan.current = "";
+                  }}
+                  className="min-h-12 rounded-2xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-300"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : stage.ticket.payDue ? (
             <div className="mt-3 space-y-2">
               <div className="flex gap-2">
                 <button
