@@ -69,13 +69,13 @@ export default async function ShowOpsDoorPage({
   const date = sp.date || isoDateInTimeZone(new Date(), "Atlantic/Canary");
   const island = sp.island || "";
   const showFilter = sp.show || "";
-  // Waiting order (Matty, 20 Dec): "surname" (default) is one A–Z list; "partner" groups by partner, then surname (Joel).
-  const sortBy: "partner" | "surname" = sp.sort === "partner" ? "partner" : "surname";
+  // Waiting order (Joel, 20 Dec): "partner" (default) groups under partner headings, then surname; "surname" is one A–Z list.
+  const sortBy: "partner" | "surname" = sp.sort === "surname" ? "surname" : "partner";
   const sortHref = (value: "partner" | "surname") => {
     const qs = new URLSearchParams({ date });
     if (island) qs.set("island", island);
     if (showFilter) qs.set("show", showFilter);
-    if (value !== "surname") qs.set("sort", value);
+    if (value !== "partner") qs.set("sort", value);
     return `/dashboard/show-ops/door?${qs.toString()}`;
   };
   // Money is shown in each booking's own island currency (UK legs in pounds), not the filter's.
@@ -178,7 +178,7 @@ export default async function ShowOpsDoorPage({
       <DateIslandFilter
         key={`${date}:${island}:${showFilter}:${sortBy}`}
         basePath="/dashboard/show-ops/door"
-        extra={sortBy === "partner" ? { sort: "partner" } : {}}
+        extra={sortBy === "surname" ? { sort: "surname" } : {}}
         date={date}
         island={island}
         islands={ctx.config.islands}
@@ -204,8 +204,8 @@ export default async function ShowOpsDoorPage({
             Sort by
             {(
               [
-                ["surname", "Surname"],
                 ["partner", "Partner, then surname"],
+                ["surname", "Surname"],
               ] as const
             ).map(([value, label]) => (
               <Link
