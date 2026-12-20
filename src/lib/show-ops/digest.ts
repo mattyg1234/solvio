@@ -1,4 +1,5 @@
 import { addDaysIso, formatShowOpsMoney, paxTotal, round2 } from "@/lib/show-ops/calc";
+import { isoWeekday, showRunsOnDate } from "@/lib/show-ops/nights";
 import type { ShowOpsCurrency } from "@/lib/show-ops/types";
 
 export { addDaysIso };
@@ -27,17 +28,74 @@ export type DigestBus = {
   bus_pax: number;
 };
 
-export type DigestOverdueInvoice = {
+export type DigestWeekAheadProduct = {
   id: string;
-  supplier_name: string;
-  /** Issued number (or Verifactu number); null while still a draft. */
-  invoice_number: string | null;
-  total_amount: number;
-  currency?: ShowOpsCurrency | null;
-  due_date: string;
-  /** Absolute link into the invoice, e.g. https://…/dashboard/show-ops/invoices/<id>. */
-  url: string;
+  name: string;
+  island: string;
+  capacity: number | null;
+  run_weekdays?: number[] | null;
+  run_dates?: string[] | null;
+  dark_dates?: string[] | null;
+  active?: boolean | null;
 };
+
+export type DigestWeekAheadBooking = {
+  show_date: string;
+  product_id: string | null;
+  show_name: string;
+  island: string;
+  adults: number;
+  children: number;
+  infants: number;
+};
+
+export type DigestWeekAheadNight = { date: string; sold: number; capacity: number | null };
+
+export type DigestWeekAheadShow = { name: string; island: string; nights: DigestWeekAheadNight[] };
+
+/**
+ * Joel (20 Dec): "Week Ahead Break Down" — for each active show, its next `perShow`
+ * running nights from `from` (tonight included), with seats sold out of capacity.
+ */
+export function buildWeekAhead(input: {
+  from: string;
+  products: DigestWeekAheadProduct[];
+  bookings: DigestWeekAheadBooking[];
+  perShow?: number;
+  horizonDays?: number;
+}): DigestWeekAheadShow[] {
+  const perShow = input.perShow ?? 4;
+  const horizon = input.horizonDays ?? 42;
+  const sold = new Map<string, number>();
+  for (const b of input.bookings) {
+    const pax = paxTotal(b.adults, b.children, b.infants);
+    const key = b.product_id ? `id:${b.product_id}|${b.show_date}` : `name:${b.island}|${b.show_name}|${b.show_date}`;
+    sold.set(key, (sold.get(key) ?? 0) + pax);
+  }
+  const shows: DigestWeekAheadShow[] = [];
+  for (const p of input.products) {
+    if (p.active === false) continue;
+    const nights: DigestWeekAheadNight[] = [];
+    for (let i = 0; i <= horizon && nights.length < perShow; i += 1) {
+      const date = addDaysIso(input.from, i);
+      if (!showRunsOnDate(p, date)) continue;
+      const count =
+        (sold.get(`id:${p.id}|${date}`) ?? 0) + (sold.get(`name:${p.island}|${p.name}|${date}`) ?? 0);
+      const cap = p.capacity == null ? null : Number(p.capacity) || null;
+      nights.push({ date, sold: count, capacity: cap });
+    }
+    if (nights.length) shows.push({ name: p.name, island: p.island, nights });
+  }
+  return shows.sort((a, b) => a.nights[0].date.localeCompare(b.nights[0].date) || a.island.localeCompare(b.island) || a.name.localeCompare(b.name));
+}
+
+export function weekAheadNightLine(n: DigestWeekAheadNight): string {
+  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][isoWeekday(n.date)] ?? "";
+  const day = `${wd} ${n.date.slice(8, 10)}/${n.date.slice(5, 7)}`;
+  if (n.capacity == null) return `${day} · ${n.sold} sold`;
+  const left = n.capacity - n.sold;
+  return `${day} · ${n.sold} of ${n.capacity} sold · ${left >= 0 ? `${left} left` : `over by ${-left}`}`;
+}
 
 /** Whole days from `fromIso` to `toIso` (positive when `toIso` is later). */
 export function daysBetweenIso(fromIso: string, toIso: string): number {
@@ -67,10 +125,8 @@ export function buildDailyDigest(input: {
   lastNightShows: DigestBooking[];
   tonightBus: DigestBus[];
   merchantName: string;
-  /** Unpaid, non-void invoices past their due date as of `today`. Omit or leave empty to drop the block. */
-  overdueInvoices?: DigestOverdueInvoice[];
-  /** Office-local "today" — the day the digest goes out; used for days overdue. Defaults to reportDate + 1. */
-  today?: string;
+  /** Next few nights per show (see buildWeekAhead). Omit or leave empty to drop the block. */
+  weekAhead?: DigestWeekAheadShow[];
 }): {
   subject: string;
   text: string;
@@ -113,21 +169,12 @@ export function buildDailyDigest(input: {
     return `${b.island}: ${b.bus_pax} on bus · ${b.seats_ordered} ordered · ${left} left · spend ${money(b.cost_total)} · ${cph}/head`;
   });
 
-  const today = input.today || addDaysIso(input.reportDate, 1);
-  const overdue = [...(input.overdueInvoices ?? [])]
-    .map((inv) => ({ ...inv, daysOverdue: Math.max(0, daysBetweenIso(inv.due_date, today)) }))
-    .sort((a, b) => b.daysOverdue - a.daysOverdue || b.total_amount - a.total_amount);
-  const overdueMoney = (inv: DigestOverdueInvoice) =>
-    formatShowOpsMoney(inv.total_amount, inv.currency || input.currency);
-  const overdueLine = (inv: (typeof overdue)[number]) =>
-    `${inv.supplier_name} · ${inv.invoice_number || "unnumbered"} · ${overdueMoney(inv)} · ${inv.daysOverdue} day${
-      inv.daysOverdue === 1 ? "" : "s"
-    } overdue`;
-  const overdueTotal = round2(overdue.reduce((s, inv) => s + Number(inv.total_amount || 0), 0));
+  const weekAhead = input.weekAhead ?? [];
+  const weekAheadTitle = (sh: DigestWeekAheadShow) =>
+    sh.name.toLowerCase().includes(sh.island.toLowerCase()) ? sh.name : `${sh.name} (${sh.island})`;
 
   const subject =
-    `${input.merchantName} · ${input.reportDate} · ${input.takenYesterday.length} bookings / ${takenPax} pax` +
-    (overdue.length ? ` · ${overdue.length} overdue invoice${overdue.length === 1 ? "" : "s"}` : "");
+    `${input.merchantName} · ${input.reportDate} · ${input.takenYesterday.length} bookings / ${takenPax} pax`;
   const text = [
     `${input.merchantName} — in-house digest for ${input.reportDate}`,
     "",
@@ -138,11 +185,11 @@ export function buildDailyDigest(input: {
     "",
     `Last night on the shows: ${input.lastNightShows.length} bookings · ${lastNightPax} pax`,
     busLines.length ? `Tonight bus:\n${busLines.map((l) => `  ${l}`).join("\n")}` : "Tonight bus: none ordered yet",
-    ...(overdue.length
+    ...(weekAhead.length
       ? [
           "",
-          `Overdue invoices: ${overdue.length} · ${money(overdueTotal)} still owed`,
-          ...overdue.map((inv) => `  ${overdueLine(inv)}\n    ${inv.url}`),
+          "Week ahead break down:",
+          ...weekAhead.map((sh) => `  ${weekAheadTitle(sh)}\n${sh.nights.map((n) => `    ${weekAheadNightLine(n)}`).join("\n")}`),
         ]
       : []),
   ].join("\n");
@@ -167,14 +214,16 @@ export function buildDailyDigest(input: {
       <h2 style="font-size:14px;margin:20px 0 6px">Tonight’s buses</h2>
       ${htmlList(busLines)}
       ${
-        overdue.length
-          ? `<h2 style="font-size:14px;margin:20px 0 6px;color:#be123c">Overdue invoices · ${overdue.length} · ${escapeHtml(money(overdueTotal))} still owed</h2>
-      <ul style="padding-left:18px;line-height:1.6">${overdue
+        weekAhead.length
+          ? `<h2 style="font-size:14px;margin:20px 0 6px">Week ahead break down</h2>
+      ${weekAhead
         .map(
-          (inv) =>
-            `<li>${escapeHtml(overdueLine(inv))} · <a href="${escapeHtml(inv.url)}" style="color:#7c3aed">Open invoice</a></li>`,
+          (sh) =>
+            `<p style="font-size:14px;margin:10px 0 2px;font-weight:600">${escapeHtml(weekAheadTitle(sh))}</p>${htmlList(
+              sh.nights.map(weekAheadNightLine),
+            )}`,
         )
-        .join("")}</ul>`
+        .join("")}`
           : ""
       }
     </div>
