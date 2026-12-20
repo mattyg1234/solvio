@@ -1,12 +1,19 @@
 import { brandingFromBusiness, parseShowOpsConfig } from "@/lib/show-ops/config";
-import { addDaysIso, buildDailyDigest, isoDateInTimeZone, type DigestOverdueInvoice } from "@/lib/show-ops/digest";
+import {
+  addDaysIso,
+  buildDailyDigest,
+  buildWeekAhead,
+  isoDateInTimeZone,
+  type DigestWeekAheadBooking,
+  type DigestWeekAheadProduct,
+} from "@/lib/show-ops/digest";
 import { paxTotal } from "@/lib/show-ops/calc";
 import { sendShowOpsHtmlEmail } from "@/lib/notifications/show-ops-emails";
-import { getDeploymentSiteUrl } from "@/lib/deployment-site-url";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import type { ShowOpsCurrency } from "@/lib/show-ops/types";
 
 const OFFICE_TZ = "Atlantic/Canary";
+/** How far ahead to look for each show's next 4 nights. */
+const WEEK_AHEAD_DAYS = 42;
 
 /** The business columns the digest needs — same select the cron and the "send me a sample" button use. */
 export const DIGEST_BUSINESS_SELECT = "id,name,show_ops_enabled,show_ops_config,show_ops_display_name";
@@ -30,7 +37,7 @@ export type BuiltShowOpsDigest = {
 
 /**
  * Build one workspace's morning digest (yesterday's bookings, last night, tonight's
- * buses, overdue invoices) as of `now`. Pure read; sending is the caller's job.
+ * buses, week ahead per show) as of `now`. No invoices: it goes to the whole team. Pure read; sending is the caller's job.
  */
 export async function buildShowOpsDigestForBusiness(
   admin: ReturnType<typeof createSupabaseServiceRoleClient>,
@@ -43,9 +50,9 @@ export async function buildShowOpsDigestForBusiness(
   const takenEnd = `${today}T00:00:00`;
   const config = parseShowOpsConfig(b.show_ops_config);
   const branding = brandingFromBusiness(b);
-  const siteUrl = getDeploymentSiteUrl();
+  const aheadEnd = addDaysIso(today, WEEK_AHEAD_DAYS);
 
-  const [{ data: taken }, { data: lastNight }, { data: tonightOrders }, { data: tonightBookings }, { data: overdueRows }] =
+  const [{ data: taken }, { data: lastNight }, { data: tonightOrders }, { data: tonightBookings }, { data: aheadProducts }, { data: aheadBookings }] =
     await Promise.all([
       admin
         .from("show_bookings")
@@ -76,16 +83,19 @@ export async function buildShowOpsDigestForBusiness(
         .eq("show_date", today)
         .eq("transport_required", true)
         .is("cancelled_at", null),
-      // Issued, unpaid, not voided, past due as of this morning — the chase list. Drafts were never sent, so nobody owes them yet.
       admin
-        .from("show_invoices")
-        .select("id,supplier_name,invoice_number,verifactu_number,total_amount,currency,due_date")
+        .from("show_products")
+        .select("id,name,island,capacity,run_weekdays,run_dates,dark_dates,active")
         .eq("business_id", b.id)
-        .eq("status", "issued")
-        .eq("paid", false)
-        .eq("voided", false)
-        .lt("due_date", today)
-        .order("due_date"),
+        .eq("active", true),
+      admin
+        .from("show_bookings")
+        .select("show_date,product_id,show_name,island,adults,children,infants")
+        .eq("business_id", b.id)
+        .is("cancelled_at", null)
+        .gte("show_date", today)
+        .lte("show_date", aheadEnd)
+        .limit(20000),
     ]);
 
   const busPax = new Map<string, number>();
@@ -93,21 +103,15 @@ export async function buildShowOpsDigestForBusiness(
     busPax.set(row.island, (busPax.get(row.island) ?? 0) + paxTotal(row.adults, row.children, row.infants));
   }
 
-  const overdueInvoices: DigestOverdueInvoice[] = (overdueRows ?? [])
-    .filter((inv) => Boolean(inv.due_date))
-    .map((inv) => ({
-      id: String(inv.id),
-      supplier_name: String(inv.supplier_name || "Supplier"),
-      invoice_number: (inv.invoice_number as string | null) || (inv.verifactu_number as string | null) || null,
-      total_amount: Number(inv.total_amount) || 0,
-      currency: (inv.currency as ShowOpsCurrency | null) ?? null,
-      due_date: String(inv.due_date),
-      url: `${siteUrl}/dashboard/show-ops/invoices/${inv.id}`,
-    }));
+  const weekAhead = buildWeekAhead({
+    from: today,
+    horizonDays: WEEK_AHEAD_DAYS,
+    products: (aheadProducts ?? []) as DigestWeekAheadProduct[],
+    bookings: (aheadBookings ?? []) as DigestWeekAheadBooking[],
+  });
 
   const digest = buildDailyDigest({
     reportDate,
-    today,
     currency: config.currency,
     merchantName: branding.displayName,
     takenYesterday: taken ?? [],
@@ -118,7 +122,7 @@ export async function buildShowOpsDigestForBusiness(
       cost_total: Number(o.cost_total) || 0,
       bus_pax: busPax.get(o.island) ?? 0,
     })),
-    overdueInvoices,
+    weekAhead,
   });
 
   return { reportDate, today, displayName: branding.displayName, emails: config.office_report_emails, digest };

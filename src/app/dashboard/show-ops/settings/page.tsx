@@ -618,7 +618,8 @@ export default async function ShowOpsSettingsPage({
         <p className="mt-1 text-sm text-slate-600">
           Morning digest (07:00) of yesterday’s bookings (by show and partner),
           last night on the shows, tonight’s bus seats / spend / cost per head,
-          and any overdue invoices to chase. Leave blank to skip.
+          and a week ahead break down (each show’s next 4 nights, sold of capacity).
+          No invoice details, as it goes to the whole team. Leave blank to skip.
         </p>
         {sp.sample_sent ? (
           <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
