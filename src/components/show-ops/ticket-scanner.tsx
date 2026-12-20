@@ -149,6 +149,10 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
           if (raw && raw !== lastScan.current && parseTicketTokenFromScan(raw)) {
             lastScan.current = raw;
             submitScanRef.current(raw);
+            // Matty, 20 Dec: camera off once a ticket is read. "Scan ticket" turns it back on for the next guest.
+            stopped = true;
+            setOpen(false);
+            return;
           }
         } catch {
           /* keep looping */
