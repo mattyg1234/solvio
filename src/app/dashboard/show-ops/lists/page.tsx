@@ -874,7 +874,7 @@ function ListCard({
             bookingId={b.id}
             flag="cash"
             label="Undo cash"
-            hide={b.door_pay_method !== "cash"}
+            hide={b.door_pay_method !== "cash" || b.billing_mode === "deposit"}
             undo
             big
           />
@@ -882,7 +882,7 @@ function ListCard({
             bookingId={b.id}
             flag="card"
             label="Undo card"
-            hide={b.door_pay_method !== "card"}
+            hide={b.door_pay_method !== "card" || b.billing_mode === "deposit"}
             undo
             big
           />
@@ -1178,14 +1178,14 @@ function OfficeTable({
                           bookingId={b.id}
                           flag="cash"
                           label="Undo cash"
-                          hide={b.door_pay_method !== "cash"}
+                          hide={b.door_pay_method !== "cash" || b.billing_mode === "deposit"}
                           undo
                         />
                         <ListFlagButton
                           bookingId={b.id}
                           flag="card"
                           label="Undo card"
-                          hide={b.door_pay_method !== "card"}
+                          hide={b.door_pay_method !== "card" || b.billing_mode === "deposit"}
                           undo
                         />
                       </div>
@@ -1405,14 +1405,14 @@ function DoorTable({
                           bookingId={b.id}
                           flag="cash"
                           label="Undo cash"
-                          hide={b.door_pay_method !== "cash"}
+                          hide={b.door_pay_method !== "cash" || b.billing_mode === "deposit"}
                           undo
                         />
                         <ListFlagButton
                           bookingId={b.id}
                           flag="card"
                           label="Undo card"
-                          hide={b.door_pay_method !== "card"}
+                          hide={b.door_pay_method !== "card" || b.billing_mode === "deposit"}
                           undo
                         />
                       </div>
