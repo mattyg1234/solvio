@@ -15,11 +15,45 @@ export type ShowTicketType = {
   transport_available: boolean;
   active: boolean;
 };
+/**
+ * What a ticket type adds on top of the show's normal price, per adult and child
+ * (VIP at 64 on a 49 show = +15). Partner rate cards only hold the normal show
+ * price, so when a booking prices from a card the uplift goes on top of the card
+ * price; without it every VIP sold through a partner came out at the normal price
+ * (Joel, 21 Dec 2026).
+ */
+export type TicketCardUplift = { name: string; adult: number; child: number };
+
+export function ticketCardUplift(
+  product: { adult_price: number | string | null; child_price: number | string | null },
+  type: Pick<ShowTicketType, "name" | "adult_price" | "child_price"> | null,
+): TicketCardUplift | null {
+  if (!type) return null;
+  const diff = (a: unknown, b: unknown) => {
+    const n = Number(a) - Number(b);
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  };
+  return {
+    name: type.name,
+    adult: diff(type.adult_price, product.adult_price),
+    child: diff(type.child_price, product.child_price),
+  };
+}
+
 export function applyTicketType<
-  T extends { name: string; transport_available: boolean },
->(product: T, type: ShowTicketType | null): T {
+  T extends {
+    name: string;
+    transport_available: boolean;
+    adult_price?: number | string | null;
+    child_price?: number | string | null;
+  },
+>(product: T, type: ShowTicketType | null): T & { ticket_card_uplift?: TicketCardUplift | null } {
   if (!type) return product;
   return {
+    ticket_card_uplift: ticketCardUplift(
+      { adult_price: product.adult_price ?? 0, child_price: product.child_price ?? 0 },
+      type,
+    ),
     ...product,
     name: `${product.name} · ${type.name}`,
     adult_price: type.adult_price,

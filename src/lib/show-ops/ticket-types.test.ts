@@ -109,3 +109,32 @@ test("unchanged historical bus booking remains editable after type transport is 
   assert.equal(ticketTransportAvailable(false, "p", "other", existing), false);
   assert.equal(ticketTransportAvailable(false, "p", "t"), false);
 });
+
+test("a VIP ticket on a rate-card partner adds its uplift on top of the card price (Joel, 21 Dec)", async () => {
+  const { computeBookingMoney } = await import("./calc");
+  const show = { id: "p", name: "MHT LANZAROTE", transport_available: true, adult_price: 49, child_price: 39, infant_price: 0 };
+  const vip = { id: "t", product_id: "p", name: "MHT VIP", adult_price: 64, child_price: 54, infant_price: 0, transport_available: true };
+  const product = applyTicketType(show, vip as never);
+  assert.deepEqual(product.ticket_card_uplift, { name: "MHT VIP", adult: 15, child: 15 });
+  const supplier = { billing_mode: "deposit", deposit_percent: 30, invoice_nett_percent: 100 };
+  const money = computeBookingMoney({
+    adults: 2, children: 1, infants: 0,
+    product: product as never, supplier: supplier as never,
+    rateCard: { rate_name: "2025 ACE Door", adult_price: 45, child_price: 35 },
+  });
+  assert.equal(money.pricing_snapshot.adult_price, 60);
+  assert.equal(money.pricing_snapshot.child_price, 50);
+  assert.equal(money.total_cost, 170);
+  assert.deepEqual(money.pricing_snapshot.ticket_uplift, { name: "MHT VIP", adult: 15, child: 15 });
+  // The normal ticket on the same card is untouched.
+  const normal = computeBookingMoney({
+    adults: 2, children: 1, infants: 0,
+    product: applyTicketType(show, null) as never, supplier: supplier as never,
+    rateCard: { rate_name: "2025 ACE Door", adult_price: 45, child_price: 35 },
+  });
+  assert.equal(normal.total_cost, 125);
+  assert.equal("ticket_uplift" in normal.pricing_snapshot, false);
+  // No rate card: the ticket type's own price, as before.
+  const master = computeBookingMoney({ adults: 1, children: 0, infants: 0, product: product as never, supplier: supplier as never });
+  assert.equal(master.total_cost, 64);
+});

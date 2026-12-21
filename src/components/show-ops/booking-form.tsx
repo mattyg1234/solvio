@@ -862,7 +862,15 @@ export function ShowOpsBookingForm({
     unit.frozen_from
       ? "Prices kept from the original booking."
       : unit.price_source === "rate_card"
-        ? `Priced from rate card${unit.rate_card?.name ? ` “${unit.rate_card.name}”` : ""}.`
+        ? `Priced from rate card${unit.rate_card?.name ? ` “${unit.rate_card.name}”` : ""}${
+            unit.ticket_uplift
+              ? ` plus ${unit.ticket_uplift.name} ${moneyFmt(unit.ticket_uplift.adult)} per adult${
+                  unit.ticket_uplift.child !== unit.ticket_uplift.adult
+                    ? `, ${moneyFmt(unit.ticket_uplift.child)} per child`
+                    : ""
+                }`
+              : ""
+          }.`
         : rateBookLoading
           ? "Checking the partner's rate card…"
           : supplier?.sale_rate_id
