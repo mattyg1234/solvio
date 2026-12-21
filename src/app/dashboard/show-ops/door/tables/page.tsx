@@ -42,7 +42,7 @@ export default async function ShowOpsDoorTablesPage({
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : isoDateInTimeZone(new Date(), "Atlantic/Canary");
   const island = sp.island || "";
   const showFilter = sp.show || "";
-  // Matty, 21 Dec: lowest table first, unallocated at the bottom.
+  // Matty, 21 Dec: Unallocated first, then lowest table to highest.
   const sort = sp.sort === "name" || sp.sort === "partner" ? sp.sort : "table";
   const day = showOpsDayName(date);
 
@@ -64,7 +64,11 @@ export default async function ShowOpsDoorTablesPage({
     .filter((b) => !showFilter || b.show_name === showFilter)
     .sort((a, b) => {
       const byName = surnameKey(a.guest_name).localeCompare(surnameKey(b.guest_name));
-      if (sort === "table") return compareTableNumbers(a.table_number, b.table_number) || byName;
+      if (sort === "table") {
+        // Matty, 21 Dec: Unallocated first (still to place), then tables lowest to highest.
+        if (!a.table_number !== !b.table_number) return a.table_number ? 1 : -1;
+        return compareTableNumbers(a.table_number, b.table_number) || byName;
+      }
       if (sort === "partner")
         return (a.supplier_name || "").localeCompare(b.supplier_name || "", undefined, { sensitivity: "base" }) || byName;
       return byName;
@@ -90,7 +94,7 @@ export default async function ShowOpsDoorTablesPage({
       <ShowOpsPageHeader
         eyebrow="Door staff · table plan"
         title="Tables"
-        subtitle={`${day ? `${day} · ` : ""}${date} · type each booking's table from tonight's plan. Enter saves and jumps to the next one. Leave blank = Unallocated, sits anywhere.`}
+        subtitle={`${day ? `${day} · ` : ""}${date} · Unallocated bookings are at the top; type each one's table from tonight's plan. Enter saves and jumps to the next one. Leave blank = Unallocated, sits anywhere.`}
         actions={
           <Link href={doorHref} className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}>
             Back to Door
@@ -147,6 +151,7 @@ export default async function ShowOpsDoorTablesPage({
         </p>
       ) : (
         <TablesList
+          roomKey={`mht-tables-in-room:${island || "all"}`}
           showShowName={!showFilter}
           rows={rows.map((b) => ({
             id: b.id,
@@ -155,6 +160,7 @@ export default async function ShowOpsDoorTablesPage({
             partner: b.supplier_name || "No partner",
             showName: b.show_name,
             paxLabel: formatShowOpsPax(b.adults, b.children, b.infants),
+            pax: pax(b),
             diet: b.dietary_required ? (b.dietary_notes ?? "").trim().replace(/^(yes|y|si|sí|true)$/i, "") || "Special meal" : "",
             comments: b.office_comments?.trim() || "",
             phone: b.guest_mobile?.trim() || "",

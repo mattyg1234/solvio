@@ -1713,7 +1713,16 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
 export async function setBookingTableAction(
   bookingId: string,
   raw: string,
-): Promise<{ ok: true; table: string | null } | { ok: false; message: string }> {
+  /**
+   * Matty, 21 Dec: a taken table isn't saved over. "check" refuses and says who has it;
+   * "move" takes the table and makes the other party Unallocated (to be given a new one);
+   * "share" puts both on it.
+   */
+  mode: "check" | "move" | "share" = "check",
+): Promise<
+  | { ok: true; table: string | null; moved?: Array<{ id: string; name: string; pax: number }> }
+  | { ok: false; message: string; takenBy?: string }
+> {
   const ctx = await requireShowOpsAction("booker", ["bookings", "door", "lists"]);
   const id = String(bookingId ?? "").trim();
   if (!id) return { ok: false, message: "Booking required." };
@@ -1725,11 +1734,44 @@ export async function setBookingTableAction(
   // Read it with the staff member's own session first, so island limits still apply.
   const { data: visible } = await ctx.supabase
     .from("show_bookings")
-    .select("id")
+    .select("id,show_date,island")
     .eq("id", id)
     .eq("business_id", ctx.business.id)
     .maybeSingle();
   if (!visible) return { ok: false, message: "Booking not found." };
+  let moved: Array<{ id: string; name: string; pax: number }> = [];
+  if (table && mode !== "share") {
+    // Same night, same island: someone already on this table? Don't double it up silently.
+    let clash = createSupabaseServiceRoleClient()
+      .from("show_bookings")
+      .select("id,guest_name,adults,children,infants")
+      .eq("business_id", ctx.business.id)
+      .eq("show_date", visible.show_date)
+      .is("cancelled_at", null)
+      .neq("id", id)
+      .ilike("table_number", table.replace(/[\\%_]/g, (c) => `\\${c}`))
+      .limit(5);
+    if (visible.island) clash = clash.eq("island", visible.island);
+    const { data: others } = await clash;
+    if (others?.length && mode === "move") {
+      moved = others.map((o) => ({
+        id: o.id as string,
+        name: o.guest_name as string,
+        pax: Number(o.adults || 0) + Number(o.children || 0) + Number(o.infants || 0),
+      }));
+      const { error: moveErr } = await createSupabaseServiceRoleClient()
+        .from("show_bookings")
+        .update({ table_number: null, updated_at: new Date().toISOString(), updated_by: ctx.user.id })
+        .eq("business_id", ctx.business.id)
+        .in("id", moved.map((m) => m.id));
+      if (moveErr) return { ok: false, message: moveErr.message };
+    } else if (others?.length) {
+      const takenBy = others
+        .map((o) => `${o.guest_name} (${Number(o.adults || 0) + Number(o.children || 0) + Number(o.infants || 0)})`)
+        .join(", ");
+      return { ok: false, message: `Table ${table} is already taken by ${takenBy}.`, takenBy };
+    }
+  }
   const admin = createSupabaseServiceRoleClient();
   const { data, error } = await admin
     .from("show_bookings")
@@ -1742,7 +1784,7 @@ export async function setBookingTableAction(
   if (error) return { ok: false, message: error.message };
   if (!data) return { ok: false, message: "Booking not found, or it is cancelled." };
   revalidateShowOps();
-  return { ok: true, table };
+  return { ok: true, table, ...(moved.length ? { moved } : {}) };
 }
 
 export async function markArrivedPaxAction(formData: FormData): Promise<void> {
