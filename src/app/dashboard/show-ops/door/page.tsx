@@ -196,6 +196,12 @@ export default async function ShowOpsDoorPage({
         subtitle={`${day ? `${day} · ` : ""}${date} · live arrivals: scan the guest QR or tap them in and they move to Arrived with the time. Printed office, bus and dietary sheets live under Night lists.`}
         actions={
           <span className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/dashboard/show-ops/door/tables?date=${encodeURIComponent(date)}${island ? `&island=${encodeURIComponent(island)}` : ""}`}
+              className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}
+            >
+              Tables
+            </Link>
             <Link href={moniesHref} className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}>
               Monies sheet{island && moniesStatus.get(island) === "completed" ? " ✓" : ""}
             </Link>

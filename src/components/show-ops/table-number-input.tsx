@@ -16,12 +16,15 @@ export function TableNumberInput({
   bookingId,
   table,
   big = false,
+  refresh = true,
   className,
 }: {
   bookingId: string;
   table: string | null;
   /** Door/phone: 44px tall. */
   big?: boolean;
+  /** Re-render the page after a save. The Tables page turns this off so rows don't jump. */
+  refresh?: boolean;
   className?: string;
 }) {
   const router = useRouter();
@@ -55,7 +58,7 @@ export function TableNumberInput({
         setValue(res.table ?? "");
         setSaved(res.table ?? "");
         setStatus("saved");
-        router.refresh();
+        if (refresh) router.refresh();
       } catch {
         setStatus("error");
         setError("Not saved. Check the connection and try again.");
@@ -77,7 +80,7 @@ export function TableNumberInput({
 
   return (
     <span className={cn("inline-flex flex-col print:hidden", className)}>
-      <span className="inline-flex items-center gap-1">
+      <span className={cn("inline-flex gap-1", big ? "items-center" : "flex-col items-start")}>
         <input
           ref={ref}
           data-table-input
@@ -87,7 +90,8 @@ export function TableNumberInput({
           autoComplete="off"
           maxLength={20}
           aria-label="Table number"
-          placeholder="Unallocated"
+          placeholder={big ? "Unallocated" : "–"}
+          title={big ? undefined : "Table number (blank = unallocated)"}
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -106,7 +110,7 @@ export function TableNumberInput({
           }}
           className={cn(
             "rounded-md border text-center font-bold tabular-nums",
-            big ? "min-h-[48px] w-36 px-2 text-2xl font-black placeholder:text-base placeholder:font-semibold" : "w-24 px-1.5 py-1 text-sm placeholder:text-xs placeholder:font-medium",
+            big ? "min-h-[48px] w-36 px-2 text-2xl font-black placeholder:text-base placeholder:font-semibold" : "w-14 px-1 py-1 text-sm",
             status === "error" ? "border-rose-400 bg-rose-50" : value.trim() ? "border-slate-400 bg-white" : "border-slate-200 bg-slate-50",
           )}
         />

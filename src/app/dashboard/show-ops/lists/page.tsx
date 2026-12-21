@@ -963,12 +963,12 @@ function OfficeTable({
           columns, so Supplier / Guest / Hotel never collapse to one letter; a
           narrow window scrolls sideways instead of hiding the names. */}
       <div className="hidden overflow-x-auto lg:block print:block print:overflow-visible">
-        <table className="w-full min-w-[70rem] table-fixed text-left text-sm print:min-w-0">
+        <table className="w-full min-w-[76rem] table-fixed text-left text-sm print:min-w-0">
           <colgroup>
             <col className="w-[7rem]" />
             <col />
             <col />
-            <col className="w-[5.5rem] print:w-[3.5rem]" />
+            <col className="w-[4.5rem] print:w-[3rem]" />
             <col className="w-[6.5rem]" />
             <col />
             <col className="w-[4.5rem]" />
@@ -1276,10 +1276,10 @@ function DoorTable({
         )}
       </div>
       <div className="hidden overflow-x-auto lg:block print:block print:overflow-visible">
-        <table className="w-full min-w-[58rem] table-fixed text-left text-sm print:min-w-0">
+        <table className="w-full min-w-[62rem] table-fixed text-left text-sm print:min-w-0">
           <colgroup>
             <col />
-            <col className="w-[5.5rem] print:w-[3.5rem]" />
+            <col className="w-[4.5rem] print:w-[3rem]" />
             <col className="w-[8rem]" />
             <col className="w-[6rem]" />
             <col className="w-[8rem]" />
