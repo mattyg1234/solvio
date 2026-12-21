@@ -502,18 +502,28 @@ export function ShowOpsBookingForm({
       ? (stops.find((s) => s.id === hotel.bus_stop_id) ?? null)
       : null);
   /** Extra one-off nights (specials) pick up from every stop on the island. */
-  const extraNights = useMemo(() => showExtraNights(baseProduct), [baseProduct]);
+  //  Before a show is picked, use the extra nights of every show on the stop's island.
+  const extraNightsByIsland = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const p of baseProduct ? [baseProduct] : products) {
+      const nights = showExtraNights(p);
+      if (nights.length) map.set(p.island, [...(map.get(p.island) ?? []), ...nights]);
+    }
+    return map;
+  }, [baseProduct, products]);
+  const nightsFor = (island: string | null | undefined) =>
+    baseProduct ? (extraNightsByIsland.get(baseProduct.island) ?? []) : (extraNightsByIsland.get(island ?? "") ?? []);
   const islandStops = stops.filter((s) =>
     pickupStopOffered(s, {
       island: activeIsland || undefined,
       showDate,
       selectedId: pickupStopId,
-      extraNights,
+      extraNights: nightsFor(s.island),
     }),
   );
   /** Bus pick-up chosen from an area that has no pick-up on that weekday (e.g. Costa Teguise on a Tuesday). */
   const stopBlocked = Boolean(
-    transport && stop && showDate && !stopRunsOnDate(stop.runs_on, showDate, extraNights),
+    transport && stop && showDate && !stopRunsOnDate(stop.runs_on, showDate, nightsFor(stop.island)),
   );
   const stopBlockedMessage = useMemo(() => {
     if (!stopBlocked || !stop || !showDate) return null;
