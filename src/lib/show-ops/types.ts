@@ -87,6 +87,12 @@ export type ShowOpsConfig = {
   office_report_emails: string[];
   /** Extra addresses for the twice-daily Plan B pack only (on top of office_report_emails). */
   plan_b_emails: string[];
+  /**
+   * Table numbers in each venue's room, as staff typed them, keyed by island
+   * ("all" when no island is picked), e.g. { Tenerife: "2-60 even" }. Read with
+   * parseRoomTables. Drives the free-tables list on the Door Tables page.
+   */
+  room_tables?: Record<string, string>;
   report_presets?: {
     office_sort?: "supplier_surname";
   };

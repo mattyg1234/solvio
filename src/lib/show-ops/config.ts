@@ -123,6 +123,15 @@ function splitList(raw: unknown, fallback: string[]): string[] {
   return fallback;
 }
 
+function parseRoomTablesConfig(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === "string" && v.trim()) out[k] = v.trim().slice(0, 500);
+  }
+  return out;
+}
+
 export function parseShowOpsConfig(raw: unknown): ShowOpsConfig {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return {
@@ -179,6 +188,7 @@ export function parseShowOpsConfig(raw: unknown): ShowOpsConfig {
     transport_supplement: parseMoney(o.transport_supplement, DEFAULT_SHOW_OPS_CONFIG.transport_supplement),
     office_report_emails: splitList(o.office_report_emails, []).filter((e) => e.includes("@")),
     plan_b_emails: splitList(o.plan_b_emails, []).filter((e) => e.includes("@")),
+    room_tables: parseRoomTablesConfig(o.room_tables),
     report_presets: { office_sort: "supplier_surname" },
     invoice: parseInvoiceConfig(o.invoice, mhtLegacy),
   };
