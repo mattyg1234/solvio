@@ -69,7 +69,7 @@ import { calculateExtras, parseExtraSelections, sameExtraSelection, type ExtraSn
 import { applyTicketType, ticketBookingSnapshotPatch, ticketTransportAvailable, type ShowTicketType } from "@/lib/show-ops/ticket-types";
 import { invitePartnerSeller, assertRemovableSeller } from "@/lib/show-ops/partner-invitations";
 import { partnerBookingErrorMessage } from "@/lib/show-ops/partner-booking";
-import { normaliseTableNumber } from "@/lib/show-ops/table-number";
+import { normaliseTableNumber, parseRoomTables } from "@/lib/show-ops/table-number";
 import { genericSeedConfig, mhtSeedConfig, showOpsCurrencyFor, slugifyQuestionId, parseShowOpsConfig, brandingFromBusiness } from "@/lib/show-ops/config";
 import {
   buildVerifactuPayload,
@@ -1785,6 +1785,41 @@ export async function setBookingTableAction(
   if (!data) return { ok: false, message: "Booking not found, or it is cancelled." };
   revalidateShowOps();
   return { ok: true, table, ...(moved.length ? { moved } : {}) };
+}
+
+/**
+ * Joel/Matty, 21 Dec: the room's table numbers per venue ("2-60 even"), set once on the
+ * Door Tables page for everyone. Only this key of the config is changed, read fresh so
+ * a settings save in between isn't overwritten.
+ */
+export async function setRoomTablesAction(
+  island: string,
+  spec: string,
+): Promise<{ ok: true; tables: string[] } | { ok: false; message: string }> {
+  const ctx = await requireShowOpsAction("booker", ["door"]);
+  const key = String(island ?? "").trim() || "all";
+  if (key !== "all" && !ctx.config.islands.includes(key)) return { ok: false, message: "Unknown island." };
+  const text = String(spec ?? "").trim().slice(0, 500);
+  const tables = parseRoomTables(text);
+  if (text && !tables.length) return { ok: false, message: 'Type table numbers like "2-60 even" or "2, 4, 6".' };
+  const admin = createSupabaseServiceRoleClient();
+  const { data: biz, error: readErr } = await admin
+    .from("businesses")
+    .select("show_ops_config")
+    .eq("id", ctx.business.id)
+    .maybeSingle();
+  if (readErr || !biz) return { ok: false, message: readErr?.message ?? "Workspace not found." };
+  const current = (biz.show_ops_config && typeof biz.show_ops_config === "object" ? biz.show_ops_config : {}) as Record<string, unknown>;
+  const room = { ...((current.room_tables as Record<string, string> | undefined) ?? {}) };
+  if (text) room[key] = text;
+  else delete room[key];
+  const { error } = await admin
+    .from("businesses")
+    .update({ show_ops_config: { ...current, room_tables: room }, updated_at: new Date().toISOString() })
+    .eq("id", ctx.business.id);
+  if (error) return { ok: false, message: error.message };
+  revalidateShowOps();
+  return { ok: true, tables };
 }
 
 export async function markArrivedPaxAction(formData: FormData): Promise<void> {

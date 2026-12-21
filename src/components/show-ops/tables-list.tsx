@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 
 import { TableNumberInput } from "@/components/show-ops/table-number-input";
-import { compareTableNumbers } from "@/lib/show-ops/table-number";
+import { setRoomTablesAction } from "@/app/dashboard/show-ops/actions";
+import { compareTableNumbers, parseRoomTables } from "@/lib/show-ops/table-number";
 
 export type TablesListRow = {
   id: string;
@@ -29,25 +30,28 @@ export type TablesListRow = {
 export function TablesList({
   rows,
   showShowName,
-  roomKey,
+  island,
+  initialRoomSpec,
 }: {
   rows: TablesListRow[];
   showShowName: boolean;
-  /** Where this device remembers how many tables the room has (per island). */
-  roomKey: string;
+  /** The venue (island) the room's table numbers are saved for; "" = all islands. */
+  island: string;
+  /** What's saved for this venue, e.g. "2-40 even". */
+  initialRoomSpec: string;
 }) {
   const [q, setQ] = useState("");
   // Live table per booking, so "taken / free" updates as soon as a table is saved.
   const [tables, setTables] = useState<Record<string, string | null>>(() =>
     Object.fromEntries(rows.map((r) => [r.id, r.table])),
   );
-  // Matty, 21 Dec: "make sure we can see what's free". Tables 1..N in the room, N typed once
-  // and remembered on this device.
-  const [roomSize, setRoomSize] = useState(0);
-  useEffect(() => {
-    const saved = Number(window.localStorage.getItem(roomKey) || 0);
-    if (saved > 0) setRoomSize(saved);
-  }, [roomKey]);
+  // Matty/Joel, 21 Dec: "make sure we can see what's free". The room's table numbers
+  // (MHT: even numbers, 2-40) are set once per venue for everyone.
+  const [roomSpec, setRoomSpec] = useState(initialRoomSpec);
+  const [roomDraft, setRoomDraft] = useState(initialRoomSpec);
+  const [roomMsg, setRoomMsg] = useState<string | null>(null);
+  const [roomSaving, startRoomSave] = useTransition();
+  const roomTables = useMemo(() => parseRoomTables(roomSpec), [roomSpec]);
   const taken = useMemo(() => {
     const m = new Map<string, { pax: number; names: string[] }>();
     for (const r of rows) {
@@ -61,7 +65,7 @@ export function TablesList({
     return [...m.entries()].sort((a, b) => compareTableNumbers(a[0], b[0]));
   }, [rows, tables]);
   const takenSet = new Set(taken.map(([t]) => t.toLowerCase()));
-  const free = roomSize > 0 ? Array.from({ length: roomSize }, (_, i) => String(i + 1)).filter((t) => !takenSet.has(t)) : [];
+  const free = roomTables.filter((t) => !takenSet.has(t.toLowerCase()));
   const needle = q.trim().toLowerCase();
   const shown = needle
     ? rows.filter((r) => [r.guestName, r.bookingRef, r.partner, r.hotel, r.phone, tables[r.id] ?? ""].join(" ").toLowerCase().includes(needle))
@@ -73,24 +77,51 @@ export function TablesList({
           <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
             Taken tonight · {taken.length} {taken.length === 1 ? "table" : "tables"}
           </h3>
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            Tables in the room
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={300}
-              value={roomSize || ""}
-              placeholder="e.g. 60"
-              onChange={(e) => {
-                const n = Math.max(0, Math.min(300, Math.trunc(Number(e.target.value) || 0)));
-                setRoomSize(n);
-                if (n > 0) window.localStorage.setItem(roomKey, String(n));
-                else window.localStorage.removeItem(roomKey);
-              }}
-              className="w-20 rounded-md border border-slate-300 px-2 py-1 text-center font-semibold"
-            />
-          </label>
+          <form
+            className="flex flex-wrap items-center gap-2 text-sm text-slate-600"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setRoomMsg(null);
+              startRoomSave(async () => {
+                try {
+                  const res = await setRoomTablesAction(island, roomDraft);
+                  if (!res.ok) {
+                    setRoomMsg(res.message);
+                    return;
+                  }
+                  setRoomSpec(roomDraft.trim());
+                  setRoomMsg(`Saved · ${res.tables.length} tables`);
+                } catch {
+                  setRoomMsg("Not saved. Check the connection and try again.");
+                }
+              });
+            }}
+          >
+            <label className="flex items-center gap-2">
+              Tables in the room
+              <input
+                type="text"
+                value={roomDraft}
+                onChange={(e) => {
+                  setRoomDraft(e.target.value);
+                  setRoomMsg(null);
+                }}
+                placeholder="e.g. 2-40 even"
+                maxLength={500}
+                className="w-40 rounded-md border border-slate-300 px-2 py-1 font-semibold"
+              />
+            </label>
+            {roomDraft.trim() !== roomSpec.trim() ? (
+              <button
+                type="submit"
+                disabled={roomSaving}
+                className="rounded-md bg-emerald-700 px-3 py-1 font-semibold text-white disabled:opacity-60"
+              >
+                {roomSaving ? "Saving…" : "Save"}
+              </button>
+            ) : null}
+            {roomMsg ? <span className="text-xs font-medium text-slate-500">{roomMsg}</span> : null}
+          </form>
         </div>
         {taken.length ? (
           <ul className="flex flex-wrap gap-1.5">
@@ -107,10 +138,10 @@ export function TablesList({
         ) : (
           <p className="text-sm text-slate-500">No tables given out yet.</p>
         )}
-        {roomSize > 0 ? (
+        {roomTables.length ? (
           <>
             <h3 className="pt-1 text-sm font-bold uppercase tracking-wide text-emerald-800">
-              Free · {free.length} of {roomSize}
+              Free · {free.length} of {roomTables.length}
             </h3>
             {free.length ? (
               <ul className="flex flex-wrap gap-1.5">
@@ -125,7 +156,7 @@ export function TablesList({
             )}
           </>
         ) : (
-          <p className="text-sm text-slate-500">Type how many tables the room has to see which are free.</p>
+          <p className="text-sm text-slate-500">Type the room&apos;s table numbers (e.g. 2-40 even) to see which are free.</p>
         )}
       </section>
       <input

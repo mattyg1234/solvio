@@ -151,7 +151,9 @@ export default async function ShowOpsDoorTablesPage({
         </p>
       ) : (
         <TablesList
-          roomKey={`mht-tables-in-room:${island || "all"}`}
+          island={island}
+          // Joel/Matty, 21 Dec: MHT tables are even numbers up to about 40 (Tipsi has 2-30 even + Outside Terrace).
+          initialRoomSpec={ctx.config.room_tables?.[island || "all"] ?? ctx.config.room_tables?.all ?? "2-40 even, Terrace"}
           showShowName={!showFilter}
           rows={rows.map((b) => ({
             id: b.id,
