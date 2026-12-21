@@ -33,11 +33,28 @@ export function parseStopRunsOn(runsOn: string | null | undefined): number[] {
   return days;
 }
 
-/** Stops with no runs_on appear every night. Dated stops only appear on those weekdays. */
-export function stopRunsOnDate(runsOn: string | null | undefined, showDate: string | null | undefined): boolean {
+/**
+ * Stops with no runs_on appear every night. Dated stops only appear on those
+ * weekdays, except on an extra one-off night (a show's "Extra one-off nights",
+ * e.g. a Sunday special): then every stop on the island runs (Joel, 21 Dec 2026).
+ */
+export function stopRunsOnDate(
+  runsOn: string | null | undefined,
+  showDate: string | null | undefined,
+  extraNights?: Iterable<string> | null,
+): boolean {
   const days = parseStopRunsOn(runsOn);
   if (!days.length || !showDate) return true;
+  if (isExtraNight(showDate, extraNights)) return true;
   return days.includes(isoWeekday(showDate));
+}
+
+/** True when showDate is one of the given extra one-off nights (YYYY-MM-DD, any time part ignored). */
+export function isExtraNight(showDate: string | null | undefined, extraNights?: Iterable<string> | null): boolean {
+  if (!showDate || !extraNights) return false;
+  const day = showDate.slice(0, 10);
+  for (const d of extraNights) if (String(d).slice(0, 10) === day) return true;
+  return false;
 }
 
 /**
@@ -64,10 +81,30 @@ type PickupFilterStop = {
 /** Booking / list dropdown: same island, runs that night, always keep the already-chosen stop. */
 export function pickupStopOffered(
   stop: PickupFilterStop,
-  opts: { island?: string | null; showDate?: string | null; selectedId?: string | null },
+  opts: {
+    island?: string | null;
+    showDate?: string | null;
+    selectedId?: string | null;
+    /** The show's extra one-off nights: every stop runs on those. */
+    extraNights?: Iterable<string> | null;
+  },
 ): boolean {
   if (opts.selectedId && stop.id === opts.selectedId) return true;
   if (isNoBusStop(stop)) return false;
   if (opts.island && stop.island && stop.island !== opts.island) return false;
-  return stopRunsOnDate(stop.runs_on, opts.showDate);
+  return stopRunsOnDate(stop.runs_on, opts.showDate, opts.extraNights);
+}
+
+/**
+ * A show's extra one-off nights that fall outside its regular run days, e.g.
+ * Lanzarote's Sunday 3 Jan 2027 special. Pick-up day limits are lifted on these.
+ */
+export function showExtraNights(
+  product: { run_weekdays?: number[] | null; run_dates?: string[] | null } | null | undefined,
+): string[] {
+  if (!product?.run_dates?.length) return [];
+  const regular = new Set(product.run_weekdays ?? []);
+  return product.run_dates
+    .map((d) => String(d).slice(0, 10))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !regular.has(isoWeekday(d)));
 }

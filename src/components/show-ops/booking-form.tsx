@@ -39,7 +39,7 @@ import {
   type ShowOpsPricingSnapshot,
 } from "@/lib/show-ops/calc";
 import { pickRatePrice, type RatePriceRow } from "@/lib/show-ops/rate-cards";
-import { parseStopRunsOn, pickupStopOffered, stopRunsOnDate } from "@/lib/show-ops/bus";
+import { parseStopRunsOn, pickupStopOffered, showExtraNights, stopRunsOnDate } from "@/lib/show-ops/bus";
 import { isReceptionPartner, partnerSellsOnIsland } from "@/lib/show-ops/partners";
 import {
   PRIVATE_ACCOMMODATIONS,
@@ -501,16 +501,19 @@ export function ShowOpsBookingForm({
     (hotel?.bus_stop_id
       ? (stops.find((s) => s.id === hotel.bus_stop_id) ?? null)
       : null);
+  /** Extra one-off nights (specials) pick up from every stop on the island. */
+  const extraNights = useMemo(() => showExtraNights(baseProduct), [baseProduct]);
   const islandStops = stops.filter((s) =>
     pickupStopOffered(s, {
       island: activeIsland || undefined,
       showDate,
       selectedId: pickupStopId,
+      extraNights,
     }),
   );
   /** Bus pick-up chosen from an area that has no pick-up on that weekday (e.g. Costa Teguise on a Tuesday). */
   const stopBlocked = Boolean(
-    transport && stop && showDate && !stopRunsOnDate(stop.runs_on, showDate),
+    transport && stop && showDate && !stopRunsOnDate(stop.runs_on, showDate, extraNights),
   );
   const stopBlockedMessage = useMemo(() => {
     if (!stopBlocked || !stop || !showDate) return null;

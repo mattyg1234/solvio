@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { isNoBusStop, parseStopRunsOn, pickupStopOffered, stopRunsOnDate } from "./bus";
+import { isNoBusStop, parseStopRunsOn, pickupStopOffered, showExtraNights, stopRunsOnDate } from "./bus";
 
 test("parses printed weekday labels from the TFS sheet", () => {
   assert.deepEqual(parseStopRunsOn("Tue,Fri"), [2, 5]);
@@ -39,4 +39,23 @@ test("Puerto del Carmen is never a bus stop, unless the booking already has it",
   const pdc = { id: "p", island: "Lanzarote", zone: "PDC", resort: "Puerto del Carmen" };
   assert.equal(pickupStopOffered(pdc, { island: "Lanzarote" }), false);
   assert.equal(pickupStopOffered(pdc, { island: "Lanzarote", selectedId: "p" }), true);
+});
+
+test("extra one-off nights open every pick-up stop on the island", () => {
+  const lanzarote = { run_weekdays: [2, 3, 5, 6], run_dates: ["2027-01-03", "2027-01-05"] };
+  // Sun 3 Jan is off the regular days; Tue 5 Jan is a regular night anyway.
+  assert.deepEqual(showExtraNights(lanzarote), ["2027-01-03"]);
+  assert.deepEqual(showExtraNights(null), []);
+  const extra = showExtraNights(lanzarote);
+  assert.equal(stopRunsOnDate("Wed,Sat", "2027-01-03"), false);
+  assert.equal(stopRunsOnDate("Wed,Sat", "2027-01-03", extra), true);
+  assert.equal(stopRunsOnDate("Tue,Fri", "2027-01-03", extra), true);
+  // A normal Sunday stays closed.
+  assert.equal(stopRunsOnDate("Wed,Sat", "2027-01-10", extra), false);
+  const ct = { id: "c", island: "Lanzarote", resort: "Costa Teguise", runs_on: "Wed,Sat" };
+  assert.equal(pickupStopOffered(ct, { island: "Lanzarote", showDate: "2027-01-03" }), false);
+  assert.equal(pickupStopOffered(ct, { island: "Lanzarote", showDate: "2027-01-03", extraNights: extra }), true);
+  // PDC still never gets a bus.
+  const pdc = { id: "p", island: "Lanzarote", resort: "Puerto del Carmen", runs_on: null };
+  assert.equal(pickupStopOffered(pdc, { island: "Lanzarote", showDate: "2027-01-03", extraNights: extra }), false);
 });

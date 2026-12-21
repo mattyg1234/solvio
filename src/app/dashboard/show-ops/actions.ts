@@ -57,7 +57,7 @@ import { getDeploymentSiteUrl } from "@/lib/deployment-site-url";
 import { showOpsAllowedPages, SHOW_OPS_PAGE_KEYS } from "@/lib/show-ops/nav";
 import { parseTicketTokenFromScan, showOpsTicketUrl } from "@/lib/show-ops/ticket-token";
 import { saleBlockedForPartner, type CloseKind } from "@/lib/show-ops/calendar";
-import { parseStopRunsOn, stopRunsOnDate } from "@/lib/show-ops/bus";
+import { parseStopRunsOn, showExtraNights, stopRunsOnDate } from "@/lib/show-ops/bus";
 import { showRunsOnDate } from "@/lib/show-ops/nights";
 import { showOpsDayName } from "@/lib/show-ops/calc";
 import { isReceptionPartner } from "@/lib/show-ops/partners";
@@ -2118,7 +2118,7 @@ async function buildBookingFields(
     if (!stop) {
       return { ok: false as const, error: "That pickup stop is missing — pick another. The stop list itself is not deleted." };
     }
-    if (!stopRunsOnDate(stop.runs_on, show_date)) {
+    if (!stopRunsOnDate(stop.runs_on, show_date, showExtraNights(baseProduct as { run_weekdays?: number[] | null; run_dates?: string[] | null } | null))) {
       const area = stop.resort || stop.stop_name;
       const days = parseStopRunsOn(stop.runs_on).sort((a, b) => a - b).map((n) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][n]).join(", ");
       return { ok: false as const, error: `No pick-up from ${area} on ${showOpsDayName(show_date) ?? "that day"}s (${area} pick-ups: ${days}). Change the date, or set the guest to own way / private transfer.` };
