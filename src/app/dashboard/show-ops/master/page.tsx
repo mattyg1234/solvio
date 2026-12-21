@@ -170,7 +170,7 @@ export default async function MasterDataPage({
     tab === "shows"
       ? sb
           .from("show_bus_stops")
-          .select("island,resort,zone,active")
+          .select("island,resort,zone,active,pickup_time")
           .eq("business_id", biz)
           .eq("active", true)
           .limit(2000)

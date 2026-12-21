@@ -94,7 +94,14 @@ test("merging shows per island and cleaning the saved choice", () => {
     cleanSpecialNightBuses({ "2027-01-03": [" Costa Teguise ", "Costa Teguise"], "2027-02-01": ["X"], bad: [] }, ["2027-01-03"]),
     { "2027-01-03": ["Costa Teguise"] },
   );
-  assert.deepEqual(busResortsByIsland([ct, pb, { island: "Lanzarote", resort: "PDC", zone: "PDC" }]), {
-    Lanzarote: ["Costa Teguise", "Playa Blanca"],
-  });
+  assert.deepEqual(
+    busResortsByIsland([
+      { ...ct, pickup_time: "19:00" },
+      { ...pb, pickup_time: "18:30" },
+      { island: "Lanzarote", resort: "PDC", zone: "PDC", pickup_time: "19:30" },
+      // Tenerife has no coach: its only stops are untimed "Guest to make own way".
+      { island: "Tenerife", resort: "Tenerife", zone: "TFS", pickup_time: null },
+    ]),
+    { Lanzarote: ["Costa Teguise", "Playa Blanca"] },
+  );
 });

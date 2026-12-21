@@ -151,13 +151,24 @@ export function stopRunsOnNight(
   return stopRunsOnDate(stop.runs_on, showDate);
 }
 
-/** Resorts with a coach on an island, for the special-night bus picker (PDC never). */
+/** Resorts with a coach on an island, for the special-night bus picker (PDC and untimed stops never). */
 export function busResortsByIsland(
-  stops: { island?: string | null; resort?: string | null; zone?: string | null; active?: boolean | null }[] | null | undefined,
+  stops:
+    | {
+        island?: string | null;
+        resort?: string | null;
+        zone?: string | null;
+        active?: boolean | null;
+        pickup_time?: string | null;
+      }[]
+    | null
+    | undefined,
 ): Record<string, string[]> {
   const out: Record<string, Set<string>> = {};
   for (const s of stops ?? []) {
     if (s.active === false || !s.island || !s.resort?.trim() || isNoBusStop(s)) continue;
+    // A stop with no pick-up time isn't a coach stop (Tenerife's "Guest to make own way").
+    if (!s.pickup_time) continue;
     (out[s.island] ??= new Set()).add(s.resort.trim());
   }
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort()]));

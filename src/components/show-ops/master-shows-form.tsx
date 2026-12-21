@@ -431,6 +431,7 @@ export function ShowProductFields({
   busResorts?: Record<string, string[]>;
 }) {
   const [island, setIsland] = useState(product?.island || islands[0] || "");
+  const [transportOn, setTransportOn] = useState(product?.transport_available !== false);
   const currency = showOpsCurrencyFor(config, island);
   const supplement = formatShowOpsMoney(config.transport_supplement, currency);
   const name = (field: string) => `${prefix}${field}`;
@@ -491,6 +492,7 @@ export function ShowProductFields({
             <select
               name={name("transport_available")}
               defaultValue={product?.transport_available === false ? "0" : "1"}
+              onChange={(e) => setTransportOn(e.target.value === "1")}
               className="mt-1 w-full rounded-lg border px-2 py-1.5 text-sm"
             >
               <option value="1">Available for this show</option>
@@ -535,7 +537,7 @@ export function ShowProductFields({
             name={name}
             initialDates={(product?.run_dates ?? []).map((d) => String(d).slice(0, 10))}
             initialBuses={product?.extra_night_buses}
-            resorts={busResorts?.[island] ?? []}
+            resorts={transportOn ? (busResorts?.[island] ?? []) : []}
           />
           <label className="text-xs font-medium text-slate-600 sm:col-span-3 md:col-span-1">
             No show on
