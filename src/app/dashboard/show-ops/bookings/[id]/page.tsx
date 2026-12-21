@@ -1,4 +1,5 @@
 import { SubmitOnce } from "@/components/show-ops/submit-once";
+import { TableNumberInput } from "@/components/show-ops/table-number-input";
 import { collectPartnerPages } from "@/lib/show-ops/partner-analytics";
 import { consentSummary } from "@/lib/show-ops/consent";
 import { loadDirectoryHotels, loadDirectoryStops } from "@/lib/show-ops/directory-data";
@@ -227,6 +228,14 @@ export default async function EditBookingPage({
         }
       />
       <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200/80">
+        {/* Richard, 21 Dec: the night's table, shown at the Door and on the scan. Blank = sits anywhere. */}
+        {booking.cancelled_at ? null : (
+          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700">
+            Table for the night
+            <TableNumberInput bookingId={booking.id} table={(booking.table_number as string | null) ?? null} />
+            <span className="text-xs font-normal text-slate-500">Leave blank if they can sit anywhere. Saves when you click away.</span>
+          </label>
+        )}
         {booking.cancelled_at ? (
           <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-800">
             Cancelled {new Date(booking.cancelled_at).toLocaleString()}

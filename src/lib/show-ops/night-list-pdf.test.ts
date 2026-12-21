@@ -33,7 +33,9 @@ test("office details lead with the diet in full; the meals sheet gives diet its 
   const meals = nightListCells("meals", r);
   assert.equal(meals.dietary, "1 veggie, 1 gluten free — no nuts");
   assert.equal(meals.people, String(r.adults + r.children + r.infants));
-  assert.deepEqual(nightListColumns("meals").map((c) => c.key), ["name", "people", "dietary"]);
+  assert.deepEqual(nightListColumns("meals").map((c) => c.key), ["name", "table", "people", "dietary"]);
+  assert.equal(nightListCells("office", row(1, { table: "22" })).table, "22");
+  assert.equal(nightListCells("office", row(1)).table, "");
   assert.equal(nightListCells("office", row(1)).details, "conf");
 });
 

@@ -11,6 +11,7 @@ import { LocalTime } from "@/components/show-ops/local-time";
 import { NightMoniesPrompt } from "@/components/show-ops/night-monies-prompt";
 import { NoShowDecisionForm, TicketPhotoControl } from "@/components/show-ops/no-show-decision";
 import { SHOW_OPS_GHOST_BTN, ShowOpsPageHeader } from "@/components/show-ops/show-ops-page-header";
+import { TableNumberInput } from "@/components/show-ops/table-number-input";
 import { DoorTicketScanner } from "@/components/show-ops/ticket-scanner";
 import { requireShowOpsPage } from "@/lib/show-ops/access";
 import {
@@ -54,6 +55,7 @@ type DoorRow = {
   arrived_pax: number | null;
   no_show: boolean | null;
   door_pay_method: string | null;
+  table_number: string | null;
   no_show_charge: "charge" | "write_off" | null;
   no_show_proof_path: string | null;
   invoice_id: string | null;
@@ -85,7 +87,7 @@ export default async function ShowOpsDoorPage({
   let query = ctx.supabase
     .from("show_bookings")
     .select(
-      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,no_show_charge,no_show_proof_path,invoice_id,supplier_name",
+      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,table_number,no_show_charge,no_show_proof_path,invoice_id,supplier_name",
     )
     .eq("business_id", ctx.business.id)
     .eq("show_date", date)
@@ -194,6 +196,12 @@ export default async function ShowOpsDoorPage({
         subtitle={`${day ? `${day} · ` : ""}${date} · live arrivals: scan the guest QR or tap them in and they move to Arrived with the time. Printed office, bus and dietary sheets live under Night lists.`}
         actions={
           <span className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/dashboard/show-ops/door/tables?date=${encodeURIComponent(date)}${island ? `&island=${encodeURIComponent(island)}` : ""}`}
+              className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}
+            >
+              Tables
+            </Link>
             <Link href={moniesHref} className={`${SHOW_OPS_GHOST_BTN} min-h-[44px]`}>
               Monies sheet{island && moniesStatus.get(island) === "completed" ? " ✓" : ""}
             </Link>
@@ -369,6 +377,14 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
           )}
           <p className="text-sm font-medium text-slate-700">{formatShowOpsPax(row.adults, row.children, row.infants)}</p>
         </div>
+      </div>
+      {/* Richard/Matty, 21 Dec: every booking has a Table box, Unallocated until someone types one.
+          The scan pop-up then shows it ("Table 24") with what's owed. */}
+      <div
+        className={`mt-2 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 ${row.table_number ? "bg-slate-900 text-white" : "bg-slate-50 ring-1 ring-slate-200"}`}
+      >
+        <span className={`text-xs font-bold uppercase tracking-wide ${row.table_number ? "text-slate-300" : "text-slate-500"}`}>Table</span>
+        <TableNumberInput bookingId={row.id} table={row.table_number} big className="text-slate-900" />
       </div>
       <p className="mt-2 text-sm text-slate-600">
         {[row.hotel_name, row.pickup_stop_name, row.pickup_time?.slice(0, 5)].filter(Boolean).join(" · ") || "No pickup"}

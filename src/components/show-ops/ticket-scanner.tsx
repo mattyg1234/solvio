@@ -271,6 +271,14 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
             {stage.ticket.showName} · {stage.ticket.pax} booked
             {stage.ticket.arrivedPax ? ` · ${stage.ticket.arrivedPax} already in` : ""}
           </p>
+          {/* Richard, 21 Dec: the table goes on the slip handed to the guest, so it is big. */}
+          <TableBadge table={stage.ticket.tableNumber} className="mt-3" />
+          {stage.ticket.dietary ? (
+            <p className="mt-2 rounded-lg bg-amber-200 px-3 py-1.5 text-sm font-semibold text-amber-950">Diet: {stage.ticket.dietary}</p>
+          ) : null}
+          {stage.ticket.comments ? (
+            <p className="mt-2 whitespace-pre-line rounded-lg bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-950">{stage.ticket.comments}</p>
+          ) : null}
           {stage.ticket.payDue ? (
             // Joel, 20 Dec: money owing is the first thing the door sees, so it's taken with the check-in.
             <div className="mt-3 rounded-xl bg-rose-600 px-4 py-3 text-white">
@@ -430,6 +438,7 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
           {result.message}
         </p>
       ) : null}
+      {result?.ok && result.tableNumber ? <TableBadge table={result.tableNumber} className="mt-2" /> : null}
     </div>
   );
 }
@@ -450,5 +459,23 @@ export function DoorTicketScanner({ date, island }: { date: string; island: stri
         router.push(`/dashboard/show-ops/door?${params.toString()}`);
       }}
     />
+  );
+}
+
+/** "Table 22" in big type, or "Table · Unallocated" (Matty, 21 Dec). */
+function TableBadge({ table, className }: { table?: string | null; className?: string }) {
+  if (!table) {
+    return (
+      <div className={cn("flex items-baseline gap-3 rounded-xl bg-white/70 px-4 py-2 ring-1 ring-slate-300", className)}>
+        <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Table</span>
+        <span className="text-lg font-bold text-slate-600">Unallocated</span>
+      </div>
+    );
+  }
+  return (
+    <div className={cn("flex items-baseline gap-3 rounded-xl bg-slate-900 px-4 py-3 text-white", className)}>
+      <span className="text-xs font-bold uppercase tracking-wide text-slate-300">Table</span>
+      <span className="text-4xl font-black tabular-nums leading-none">{table}</span>
+    </div>
   );
 }

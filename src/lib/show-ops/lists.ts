@@ -29,7 +29,7 @@ export function toggleNightListView(current: NightListView[], id: NightListView)
   return [...current, id];
 }
 
-const SORT_KEYS = new Set(["supplier", "name", "hotel", "show", "time", "diet", "ticket", "ref"]);
+const SORT_KEYS = new Set(["supplier", "name", "hotel", "show", "time", "diet", "ticket", "ref", "table"]);
 
 export function parseNightListSort(raw: string | undefined, fallback: string[]): string[] {
   const keys = (raw || "")

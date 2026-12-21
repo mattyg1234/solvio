@@ -69,6 +69,7 @@ import { calculateExtras, parseExtraSelections, sameExtraSelection, type ExtraSn
 import { applyTicketType, ticketBookingSnapshotPatch, ticketTransportAvailable, type ShowTicketType } from "@/lib/show-ops/ticket-types";
 import { invitePartnerSeller, assertRemovableSeller } from "@/lib/show-ops/partner-invitations";
 import { partnerBookingErrorMessage } from "@/lib/show-ops/partner-booking";
+import { normaliseTableNumber } from "@/lib/show-ops/table-number";
 import { genericSeedConfig, mhtSeedConfig, showOpsCurrencyFor, slugifyQuestionId, parseShowOpsConfig, brandingFromBusiness } from "@/lib/show-ops/config";
 import {
   buildVerifactuPayload,
@@ -285,6 +286,12 @@ export type TicketScanResult = {
   guestName?: string;
   pax?: string;
   showName?: string;
+  /** Richard, 21 Dec: the night's table, or null when unallocated (sit anywhere). */
+  tableNumber?: string | null;
+  /** The booking's office-list comment, shown on the scan pop-up. */
+  comments?: string | null;
+  /** Special meal text, when the booking has one. */
+  dietary?: string | null;
   outstanding?: number;
   /** Joel, 20 Dec: money still to take at the Door, so the scan screen can offer Paid cash / Paid on card. */
   payDue?: boolean;
@@ -310,7 +317,7 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
   const { data: booking } = await ctx.supabase
     .from("show_bookings")
     .select(
-      "id,booking_ref,guest_name,show_name,show_date,island,cancelled_at,arrived_at,arrived_pax,adults,children,infants,total_cost,balance_remaining,billing_mode,supplier_id,invoice_id,no_show_charge,door_pay_method,legacy_id",
+      "id,booking_ref,guest_name,show_name,show_date,island,cancelled_at,arrived_at,arrived_pax,adults,children,infants,total_cost,balance_remaining,billing_mode,supplier_id,invoice_id,no_show_charge,door_pay_method,legacy_id,table_number,office_comments,dietary_required,dietary_notes",
     )
     .eq("ticket_token", token)
     .eq("business_id", ctx.business.id)
@@ -330,6 +337,12 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
     guestName: booking.guest_name as string,
     pax: `${booked} guest${booked === 1 ? "" : "s"}`,
     showName: booking.show_name as string,
+    // Richard, 21 Dec: the table goes on the slip handed over at check-in; Matty: the office comment shows too.
+    tableNumber: (booking.table_number as string | null) || null,
+    comments: ((booking.office_comments as string | null) ?? "").trim() || null,
+    dietary: booking.dietary_required
+      ? ((booking.dietary_notes as string | null) ?? "").trim().replace(/^(yes|y|si|sí|true)$/i, "") || "Special meal (see comments)"
+      : null,
     outstanding,
     payDue,
     outstandingLabel: formatShowOpsMoney(outstanding, currency),
@@ -512,7 +525,7 @@ export async function checkInShowOpsTicketAction(formData: FormData): Promise<Ti
     ...base,
     ...(paidWith ? { payDue: false, refundDue: false, paidWith } : {}),
     arrivedAt: now,
-    message: `${booking.guest_name} · ${who} in at ${formatShowOpsDoorTime(now)} · ${booking.booking_ref}${payNote}`,
+    message: `${booking.guest_name} · ${who} in at ${formatShowOpsDoorTime(now)} · ${booking.booking_ref}${base.tableNumber ? ` · Table ${base.tableNumber}` : ""}${payNote}`,
   };
 }
 
@@ -1690,6 +1703,88 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
     .eq("business_id", ctx.business.id);
   if (error) throw new Error(error.message);
   revalidateShowOps();
+}
+
+/**
+ * Richard, 21 Dec: reception sets each booking's table for the night after doing the
+ * table plan (Smith on 22, the vegetarian on 16). Blank clears it = unallocated.
+ * Returns a result instead of throwing so the little box on the list can say why.
+ */
+export async function setBookingTableAction(
+  bookingId: string,
+  raw: string,
+  /**
+   * Matty, 21 Dec: a taken table isn't saved over. "check" refuses and says who has it;
+   * "move" takes the table and makes the other party Unallocated (to be given a new one);
+   * "share" puts both on it.
+   */
+  mode: "check" | "move" | "share" = "check",
+): Promise<
+  | { ok: true; table: string | null; moved?: Array<{ id: string; name: string; pax: number }> }
+  | { ok: false; message: string; takenBy?: string }
+> {
+  const ctx = await requireShowOpsAction("booker", ["bookings", "door", "lists"]);
+  const id = String(bookingId ?? "").trim();
+  if (!id) return { ok: false, message: "Booking required." };
+  const table = normaliseTableNumber(raw);
+  if (table && table.length > 20) return { ok: false, message: "Keep the table to 20 characters." };
+  // The page check above is the permission. Door/lists-only staff can't change other booking
+  // columns through the database guard, and table_number isn't on its list, so this one
+  // column is written with the service role, scoped to this workspace.
+  // Read it with the staff member's own session first, so island limits still apply.
+  const { data: visible } = await ctx.supabase
+    .from("show_bookings")
+    .select("id,show_date,island")
+    .eq("id", id)
+    .eq("business_id", ctx.business.id)
+    .maybeSingle();
+  if (!visible) return { ok: false, message: "Booking not found." };
+  let moved: Array<{ id: string; name: string; pax: number }> = [];
+  if (table && mode !== "share") {
+    // Same night, same island: someone already on this table? Don't double it up silently.
+    let clash = createSupabaseServiceRoleClient()
+      .from("show_bookings")
+      .select("id,guest_name,adults,children,infants")
+      .eq("business_id", ctx.business.id)
+      .eq("show_date", visible.show_date)
+      .is("cancelled_at", null)
+      .neq("id", id)
+      .ilike("table_number", table.replace(/[\\%_]/g, (c) => `\\${c}`))
+      .limit(5);
+    if (visible.island) clash = clash.eq("island", visible.island);
+    const { data: others } = await clash;
+    if (others?.length && mode === "move") {
+      moved = others.map((o) => ({
+        id: o.id as string,
+        name: o.guest_name as string,
+        pax: Number(o.adults || 0) + Number(o.children || 0) + Number(o.infants || 0),
+      }));
+      const { error: moveErr } = await createSupabaseServiceRoleClient()
+        .from("show_bookings")
+        .update({ table_number: null, updated_at: new Date().toISOString(), updated_by: ctx.user.id })
+        .eq("business_id", ctx.business.id)
+        .in("id", moved.map((m) => m.id));
+      if (moveErr) return { ok: false, message: moveErr.message };
+    } else if (others?.length) {
+      const takenBy = others
+        .map((o) => `${o.guest_name} (${Number(o.adults || 0) + Number(o.children || 0) + Number(o.infants || 0)})`)
+        .join(", ");
+      return { ok: false, message: `Table ${table} is already taken by ${takenBy}.`, takenBy };
+    }
+  }
+  const admin = createSupabaseServiceRoleClient();
+  const { data, error } = await admin
+    .from("show_bookings")
+    .update({ table_number: table, updated_at: new Date().toISOString(), updated_by: ctx.user.id })
+    .eq("id", id)
+    .eq("business_id", ctx.business.id)
+    .is("cancelled_at", null)
+    .select("id")
+    .maybeSingle();
+  if (error) return { ok: false, message: error.message };
+  if (!data) return { ok: false, message: "Booking not found, or it is cancelled." };
+  revalidateShowOps();
+  return { ok: true, table, ...(moved.length ? { moved } : {}) };
 }
 
 export async function markArrivedPaxAction(formData: FormData): Promise<void> {
