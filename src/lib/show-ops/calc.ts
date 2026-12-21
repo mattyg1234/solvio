@@ -11,7 +11,10 @@ export type ShowOpsPriceProduct = Pick<
   | "adult_price_no_transport"
   | "child_price_no_transport"
   | "infant_price_no_transport"
->;
+> & {
+  /** Set by applyTicketType: what the ticket type adds on top of a partner rate-card price. */
+  ticket_card_uplift?: { name: string; adult: number; child: number } | null;
+};
 
 export type ShowOpsPricingSnapshot = {
   v: 1;
@@ -39,6 +42,8 @@ export type ShowOpsPricingSnapshot = {
   price_source?: "master" | "rate_card";
   /** The partner rate card row behind the prices, when one was used. */
   rate_card?: { id: string | null; name: string | null; tipo: number | null } | null;
+  /** A ticket type (e.g. VIP) priced on a rate card: what was added per adult / child on top of the card price. */
+  ticket_uplift?: { name: string; adult: number; child: number } | null;
   /** Set when an edit re-used the prices of an earlier snapshot instead of repricing. */
   frozen_from?: string | null;
 };
@@ -124,16 +129,19 @@ export function computeBookingMoney(input: {
   const supplement = Math.max(0, num(input.transportSupplement));
   const frozen = hasPricingSnapshot(input.frozen) ? (input.frozen as ShowOpsPricingSnapshot) : null;
   const card = !frozen && input.rateCard ? input.rateCard : null;
+  // A ticket type (VIP) on a rate-card partner: card price + the type's uplift.
+  const rawUplift = card ? input.product?.ticket_card_uplift ?? null : null;
+  const uplift = rawUplift && (num(rawUplift.adult) !== 0 || num(rawUplift.child) !== 0) ? rawUplift : null;
 
   const adultPrice = frozen
     ? round2(num(frozen.adult_price))
     : card
-      ? round2(num(card.adult_price))
+      ? round2(Math.max(0, num(card.adult_price) + num(uplift?.adult)))
       : pickUnit(num(input.product?.adult_price), transport, supplement);
   const childPrice = frozen
     ? round2(num(frozen.child_price))
     : card
-      ? round2(num(card.child_price))
+      ? round2(Math.max(0, num(card.child_price) + num(uplift?.child)))
       : pickUnit(num(input.product?.child_price), transport, supplement);
   // Infants ride free — no seat, no supplement. Rate cards carry no infant price.
   const infantPrice = frozen
@@ -186,6 +194,13 @@ export function computeBookingMoney(input: {
       : card
         ? { id: card.rate_id ?? null, name: card.rate_name ?? null, tipo: card.tipo ?? null }
         : null,
+    ...(frozen
+      ? frozen.ticket_uplift
+        ? { ticket_uplift: frozen.ticket_uplift }
+        : {}
+      : uplift
+        ? { ticket_uplift: { name: uplift.name, adult: round2(num(uplift.adult)), child: round2(num(uplift.child)) } }
+        : {}),
     ...(frozen ? { frozen_from: frozen.priced_at ?? null } : {}),
   };
 
