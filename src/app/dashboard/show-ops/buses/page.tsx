@@ -9,7 +9,7 @@ import { SubmitOnce } from "@/components/show-ops/submit-once";
 import { SHOW_OPS_PRIMARY_BTN, ShowOpsPageHeader, ShowOpsPill } from "@/components/show-ops/show-ops-page-header";
 import { NumberInput } from "@/components/ui/number-input";
 import { requireShowOpsPage } from "@/lib/show-ops/access";
-import { isNoBusStop, stopRunsOnDate } from "@/lib/show-ops/bus";
+import { isNoBusStop, specialNightPickupsByIsland, stopRunsOnNight } from "@/lib/show-ops/bus";
 import { busCount, busLoads, seatsPerBus } from "@/lib/show-ops/bus-seats";
 import { formatShowOpsMoney, paxTotal, round2, showOpsDayName } from "@/lib/show-ops/calc";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
@@ -34,7 +34,7 @@ export default async function BusBoardPage({
   const tonightOnly = sp.view !== "all";
   const showUntimed = sp.stops === "all";
 
-  const [{ data: allStops }, { data: bookings }, { data: orders }, { data: hotels }] = await Promise.all([
+  const [{ data: allStops }, { data: bookings }, { data: orders }, { data: hotels }, { data: showRuns }] = await Promise.all([
     loadDirectoryStops(ctx.supabase, ctx.business.id, true),
     collectPartnerPages<{island:string;adults:number;children:number;infants:number;transport_required:boolean;pickup_stop_id:string|null;show_name:string}>(async (offset, limit) => {
       const { data, error } = await ctx.supabase.from("show_bookings").select("island,adults,children,infants,transport_required,pickup_stop_id,show_name")
@@ -45,7 +45,10 @@ export default async function BusBoardPage({
     }).then(data => ({data})),
     ctx.supabase.from("show_bus_orders").select("island,seats_ordered,bus_count,seats_by_bus,cost_total,notes,guide_name").eq("business_id", ctx.business.id).eq("show_date", date),
     loadDirectoryHotels(ctx.supabase, ctx.business.id, true),
+    ctx.supabase.from("show_products").select("*").eq("business_id", ctx.business.id).eq("active", true),
   ]);
+  // Special nights: only the pick-ups chosen for that night (every stop if none chosen).
+  const specialsByIsland = specialNightPickupsByIsland((showRuns ?? []) as Parameters<typeof specialNightPickupsByIsland>[0]);
 
   // Puerto del Carmen never has a coach (the venue is there): its stops and guests stay off the bus board.
   const noBusStopIds = new Set((allStops ?? []).filter((s) => isNoBusStop(s)).map((s) => s.id));
@@ -145,7 +148,7 @@ export default async function BusBoardPage({
         const allForIsland = (stops ?? []).filter((s) => s.island === isl);
         const hasPax = (id: string) => (paxByStop.get(id) ?? 0) > 0;
         const islStops = allForIsland.filter((s) => {
-          const running = stopRunsOnDate(s.runs_on, date) || hasPax(s.id);
+          const running = stopRunsOnNight(s, date, specialsByIsland.get(isl)) || hasPax(s.id);
           if (tonightOnly) return running;
           if (s.pickup_time || hasPax(s.id) || showUntimed) return true;
           return false;
@@ -281,7 +284,7 @@ export default async function BusBoardPage({
               stops={islStops as never}
               hotelsByStop={Object.fromEntries(islStops.map((s) => [s.id, hotelsByStop.get(s.id) ?? 0]))}
               paxByStop={Object.fromEntries(islStops.map((s) => [s.id, paxByStop.get(s.id) ?? 0]))}
-              runningTonight={Object.fromEntries(islStops.map((s) => [s.id, stopRunsOnDate(s.runs_on, date) || hasPax(s.id)]))}
+              runningTonight={Object.fromEntries(islStops.map((s) => [s.id, stopRunsOnNight(s, date, specialsByIsland.get(isl)) || hasPax(s.id)]))}
               islands={ctx.config.islands}
               canManage={canManageCatalogue}
               next={qs({})}
