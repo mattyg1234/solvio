@@ -59,14 +59,14 @@ export async function loadNightListPdf(
     pickup_stop_name: string | null; pickup_time: string | null; private_zone: string | null;
     dietary_required: boolean; dietary_notes: string | null; office_comments: string | null;
     billing_mode: string; payment_status: string; total_cost: number; balance_remaining: number; nett_total: number | null;
-    cancelled_at: string | null; arrived_at: string | null; no_show: boolean | null;
+    cancelled_at: string | null; arrived_at: string | null; no_show: boolean | null; table_number: string | null;
   };
   const rows: Row[] = [];
   for (let offset = 0; offset < req.bookingIds.length; offset += 200) {
     const { data, error } = await client
       .from("show_bookings")
       .select(
-        "id,booking_ref,guest_name,guest_mobile,show_name,island,hotel_name,supplier_name,supplier_ticket_number,adults,children,infants,transport_required,pickup_kind,pickup_stop_name,pickup_time,private_zone,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,no_show",
+        "id,booking_ref,guest_name,guest_mobile,show_name,island,hotel_name,supplier_name,supplier_ticket_number,adults,children,infants,transport_required,pickup_kind,pickup_stop_name,pickup_time,private_zone,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,no_show,table_number",
       )
       .eq("business_id", opts.businessId)
       .eq("show_date", req.date)
@@ -116,6 +116,7 @@ export async function loadNightListPdf(
       paid: b.billing_mode === "invoice" ? "" : money(paid),
       owed: b.billing_mode === "invoice" ? "" : money(owed),
       door,
+      table: b.table_number?.trim() || "",
     };
   });
 

@@ -11,6 +11,7 @@ import { LocalTime } from "@/components/show-ops/local-time";
 import { NightMoniesPrompt } from "@/components/show-ops/night-monies-prompt";
 import { NoShowDecisionForm, TicketPhotoControl } from "@/components/show-ops/no-show-decision";
 import { SHOW_OPS_GHOST_BTN, ShowOpsPageHeader } from "@/components/show-ops/show-ops-page-header";
+import { TableNumberInput } from "@/components/show-ops/table-number-input";
 import { DoorTicketScanner } from "@/components/show-ops/ticket-scanner";
 import { requireShowOpsPage } from "@/lib/show-ops/access";
 import {
@@ -54,6 +55,7 @@ type DoorRow = {
   arrived_pax: number | null;
   no_show: boolean | null;
   door_pay_method: string | null;
+  table_number: string | null;
   no_show_charge: "charge" | "write_off" | null;
   no_show_proof_path: string | null;
   invoice_id: string | null;
@@ -85,7 +87,7 @@ export default async function ShowOpsDoorPage({
   let query = ctx.supabase
     .from("show_bookings")
     .select(
-      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,no_show_charge,no_show_proof_path,invoice_id,supplier_name",
+      "id,island,booking_ref,guest_name,show_name,hotel_name,pickup_stop_name,pickup_time,adults,children,infants,dietary_required,dietary_notes,office_comments,billing_mode,payment_status,total_cost,balance_remaining,nett_total,cancelled_at,arrived_at,arrived_pax,no_show,door_pay_method,table_number,no_show_charge,no_show_proof_path,invoice_id,supplier_name",
     )
     .eq("business_id", ctx.business.id)
     .eq("show_date", date)
@@ -356,6 +358,13 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
             {row.booking_ref}
             {` · ${row.show_name}`}
           </p>
+          {/* Richard, 21 Dec: the table goes on the slip handed over at check-in. Blank = sits anywhere. */}
+          {row.table_number ? (
+            <p className="mt-2 inline-flex items-baseline gap-2 rounded-xl bg-slate-900 px-3 py-1.5 text-white">
+              <span className="text-xs font-bold uppercase tracking-wide text-slate-300">Table</span>
+              <span className="text-3xl font-black tabular-nums leading-none">{row.table_number}</span>
+            </p>
+          ) : null}
         </div>
         <div className="shrink-0 text-right">
           {inAt && row.arrived_at ? (
@@ -396,6 +405,10 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
           photo={false}
         />
         <TicketPhotoControl key={row.no_show_proof_path ?? "none"} bookingId={row.id} proofUrl={row.proofUrl ?? null} big />
+        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          {row.table_number ? "Change table" : "Table"}
+          <TableNumberInput bookingId={row.id} table={row.table_number} big />
+        </label>
         {noDoorPay ? null : (
           <DoorListPay bookingId={row.id} balance={round2(Number(row.balance_remaining) || 0)} currency={currency} />
         )}

@@ -16,6 +16,8 @@ import {
 } from "@/components/show-ops/no-show-decision";
 import { PrintButton } from "@/components/show-ops/print-button";
 import { ShowOpsPageHeader } from "@/components/show-ops/show-ops-page-header";
+import { TableNumberInput } from "@/components/show-ops/table-number-input";
+import { compareTableNumbers } from "@/lib/show-ops/table-number";
 import { collectPartnerPages } from "@/lib/show-ops/partner-analytics";
 import {
   loadDirectoryHotels,
@@ -72,6 +74,8 @@ type BookingRow = {
   arrived_at: string | null;
   arrived_pax: number | null;
   door_pay_method: string | null;
+  /** Richard, 21 Dec: the night's table; null = unallocated. */
+  table_number: string | null;
   no_show: boolean | null;
   no_show_charge: "charge" | "write_off" | null;
   no_show_proof_path: string | null;
@@ -238,6 +242,7 @@ export default async function DailyListsPage({
       b.dietary_notes,
       b.pickup_stop_name,
       b.show_name,
+      b.table_number ? `table ${b.table_number}` : null,
     ]
       .filter(Boolean)
       .join(" ")
@@ -266,6 +271,7 @@ export default async function DailyListsPage({
     if (key === "time")
       return timeKey(a.pickup_time).localeCompare(timeKey(b.pickup_time));
     if (key === "ref") return a.booking_ref.localeCompare(b.booking_ref);
+    if (key === "table") return compareTableNumbers(a.table_number, b.table_number);
     // "supplier": partner name A–Z, then surname (Joel, 20 Dec).
     return comparePartnerThenSurname(a, b);
   }
@@ -502,6 +508,7 @@ export default async function DailyListsPage({
               <option value="diet">Dietary first</option>
               <option value="ticket">Ticket #</option>
               <option value="ref">Booking ref</option>
+              <option value="table">Table number</option>
             </select>
           </label>
           <label className="text-xs font-medium text-slate-600">
@@ -771,6 +778,10 @@ function ListCard({
         {b.show_name}
         {b.hotel_name ? ` · ${b.hotel_name}` : ""}
       </p>
+      <label className="mt-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Table
+        <TableNumberInput bookingId={b.id} table={b.table_number} big />
+      </label>
       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
         {variant === "office" ? (
           <span className="font-mono">{b.booking_ref}</span>
@@ -957,6 +968,7 @@ function OfficeTable({
             <col className="w-[7rem]" />
             <col />
             <col />
+            <col className="w-[5.5rem] print:w-[3.5rem]" />
             <col className="w-[6.5rem]" />
             <col />
             <col className="w-[4.5rem]" />
@@ -985,6 +997,12 @@ function OfficeTable({
               <SortCol
                 label="Guest"
                 k="name"
+                sortKeys={sortKeys}
+                sortHref={sortHref}
+              />
+              <SortCol
+                label="Table"
+                k="table"
                 sortKeys={sortKeys}
                 sortHref={sortHref}
               />
@@ -1070,6 +1088,10 @@ function OfficeTable({
                     >
                       {b.guest_name}
                     </Link>
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <TableNumberInput bookingId={b.id} table={b.table_number} />
+                    <span className="hidden font-bold print:inline">{b.table_number || ""}</span>
                   </td>
                   <td className="truncate px-3 py-1.5" title={b.show_name}>{b.show_name}</td>
                   <td className="truncate px-3 py-1.5" title={b.hotel_name || undefined}>{b.hotel_name || "—"}</td>
@@ -1197,7 +1219,7 @@ function OfficeTable({
             {!rows.length ? (
               <tr>
                 <td
-                  colSpan={10 + questions.length}
+                  colSpan={11 + questions.length}
                   className="px-3 py-6 text-center text-slate-500"
                 >
                   No rows
@@ -1257,6 +1279,7 @@ function DoorTable({
         <table className="w-full min-w-[58rem] table-fixed text-left text-sm print:min-w-0">
           <colgroup>
             <col />
+            <col className="w-[5.5rem] print:w-[3.5rem]" />
             <col className="w-[8rem]" />
             <col className="w-[6rem]" />
             <col className="w-[8rem]" />
@@ -1269,6 +1292,12 @@ function DoorTable({
               <SortCol
                 label="Guest"
                 k="name"
+                sortKeys={sortKeys}
+                sortHref={sortHref}
+              />
+              <SortCol
+                label="Table"
+                k="table"
                 sortKeys={sortKeys}
                 sortHref={sortHref}
               />
@@ -1319,6 +1348,10 @@ function DoorTable({
                   className={`border-t border-slate-100 ${arrival.status === "all_in" ? "bg-emerald-50/50" : ""} ${arrival.status === "partial" ? "bg-amber-50/70" : ""} ${arrival.status === "absent" ? "opacity-50" : ""}`}
                 >
                   <td className="truncate px-3 py-2 font-medium" title={b.guest_name}>{b.guest_name}</td>
+                  <td className="px-3 py-2">
+                    <TableNumberInput bookingId={b.id} table={b.table_number} />
+                    <span className="hidden font-bold print:inline">{b.table_number || ""}</span>
+                  </td>
                   <td className="truncate px-3 py-2" title={b.show_name}>{b.show_name}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {formatShowOpsPax(b.adults, b.children, b.infants)}
@@ -1424,7 +1457,7 @@ function DoorTable({
             {!rows.length ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-3 py-6 text-center text-slate-500"
                 >
                   No rows

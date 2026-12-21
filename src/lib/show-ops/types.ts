@@ -279,6 +279,8 @@ export type ShowBooking = {
   no_show_charge: "charge" | "write_off" | null;
   no_show_proof_path: string | null;
   door_pay_method: string | null;
+  /** Richard, 21 Dec: the night's table (e.g. "22"); null = unallocated, sit anywhere. */
+  table_number: string | null;
   cancelled_at: string | null;
   cancelled_by: string | null;
   cancel_reason: string | null;

@@ -28,6 +28,8 @@ export type NightListPdfRow = {
   owed: string;
   /** "12:34" once marked in, "no show", or empty. Door sheet only. */
   door: string;
+  /** Richard, 21 Dec: the night's table, empty when unallocated. */
+  table?: string;
 };
 
 export type NightListPdfInput = {
@@ -61,7 +63,8 @@ export function nightListColumns(view: NightListPdfView): Col[] {
   // The chefs' sheet is only who, how many and what they eat (Joel, 12 Oct): no ref, show, tour op, hotel or details.
   if (view === "meals") {
     return [
-      { key: "name", label: "Name", w: 280, bold: true },
+      { key: "name", label: "Name", w: 240, bold: true },
+      { key: "table", label: "Table", w: 40, align: "center", bold: true },
       { key: "people", label: "People", w: 70, align: "center" },
       { key: "dietary", label: "Meals / dietary requirement", w: 436, bold: true },
     ];
@@ -70,13 +73,14 @@ export function nightListColumns(view: NightListPdfView): Col[] {
     return [
       { key: "ref", label: "Ref", w: 62 },
       { key: "name", label: "Name", w: 118, bold: true },
+      { key: "table", label: "Table", w: 30, align: "center", bold: true },
       { key: "ad", label: "Ad", w: 22, align: "center" },
       { key: "ch", label: "Ch", w: 22, align: "center" },
       { key: "in", label: "In", w: 22, align: "center" },
       { key: "show", label: "Show", w: 74 },
       { key: "supplier", label: "Tour Op", w: 90 },
       { key: "hotel", label: "Hotel", w: 104 },
-      { key: "details", label: "Details", w: 152 },
+      { key: "details", label: "Details", w: 122 },
       { key: "owed", label: "Owed", w: 46, align: "right" },
       { key: "door", label: "In", w: 44, align: "center" },
       { key: "tick", label: "Tick", w: 30, align: "center" },
@@ -85,13 +89,14 @@ export function nightListColumns(view: NightListPdfView): Col[] {
   return [
     { key: "ref", label: "Ref", w: 62 },
     { key: "name", label: "Name", w: 112, bold: true },
+    { key: "table", label: "Table", w: 30, align: "center", bold: true },
     { key: "ad", label: "Ad", w: 22, align: "center" },
     { key: "ch", label: "Ch", w: 22, align: "center" },
     { key: "in", label: "In", w: 22, align: "center" },
     { key: "show", label: "Show", w: 74 },
     { key: "supplier", label: "Tour Op", w: 92 },
     { key: "hotel", label: "Hotel", w: 108 },
-    { key: "details", label: "Details", w: 134 },
+    { key: "details", label: "Details", w: 104 },
     { key: "total", label: "Total", w: 46, align: "right" },
     { key: "paid", label: "Paid", w: 46, align: "right" },
     { key: "owed", label: "Owed", w: 46, align: "right" },
@@ -118,6 +123,7 @@ export function nightListCells(view: NightListPdfView, row: NightListPdfRow): Re
     paid: row.paid,
     owed: row.owed,
     door: row.door,
+    table: row.table ?? "",
     tick: "",
   };
 }
