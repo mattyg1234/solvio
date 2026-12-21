@@ -358,13 +358,6 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
             {row.booking_ref}
             {` · ${row.show_name}`}
           </p>
-          {/* Richard, 21 Dec: the table goes on the slip handed over at check-in. Blank = sits anywhere. */}
-          {row.table_number ? (
-            <p className="mt-2 inline-flex items-baseline gap-2 rounded-xl bg-slate-900 px-3 py-1.5 text-white">
-              <span className="text-xs font-bold uppercase tracking-wide text-slate-300">Table</span>
-              <span className="text-3xl font-black tabular-nums leading-none">{row.table_number}</span>
-            </p>
-          ) : null}
         </div>
         <div className="shrink-0 text-right">
           {inAt && row.arrived_at ? (
@@ -378,6 +371,14 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
           )}
           <p className="text-sm font-medium text-slate-700">{formatShowOpsPax(row.adults, row.children, row.infants)}</p>
         </div>
+      </div>
+      {/* Richard/Matty, 21 Dec: every booking has a Table box, Unallocated until someone types one.
+          The scan pop-up then shows it ("Table 24") with what's owed. */}
+      <div
+        className={`mt-2 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 ${row.table_number ? "bg-slate-900 text-white" : "bg-slate-50 ring-1 ring-slate-200"}`}
+      >
+        <span className={`text-xs font-bold uppercase tracking-wide ${row.table_number ? "text-slate-300" : "text-slate-500"}`}>Table</span>
+        <TableNumberInput bookingId={row.id} table={row.table_number} big className="text-slate-900" />
       </div>
       <p className="mt-2 text-sm text-slate-600">
         {[row.hotel_name, row.pickup_stop_name, row.pickup_time?.slice(0, 5)].filter(Boolean).join(" · ") || "No pickup"}
@@ -405,10 +406,6 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
           photo={false}
         />
         <TicketPhotoControl key={row.no_show_proof_path ?? "none"} bookingId={row.id} proofUrl={row.proofUrl ?? null} big />
-        <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {row.table_number ? "Change table" : "Table"}
-          <TableNumberInput bookingId={row.id} table={row.table_number} big />
-        </label>
         {noDoorPay ? null : (
           <DoorListPay bookingId={row.id} balance={round2(Number(row.balance_remaining) || 0)} currency={currency} />
         )}

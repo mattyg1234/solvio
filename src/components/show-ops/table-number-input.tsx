@@ -87,7 +87,7 @@ export function TableNumberInput({
           autoComplete="off"
           maxLength={20}
           aria-label="Table number"
-          placeholder="—"
+          placeholder="Unallocated"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -106,13 +106,27 @@ export function TableNumberInput({
           }}
           className={cn(
             "rounded-md border text-center font-bold tabular-nums",
-            big ? "min-h-[44px] w-20 px-2 text-lg" : "w-14 px-1.5 py-1 text-sm",
+            big ? "min-h-[48px] w-36 px-2 text-2xl font-black placeholder:text-base placeholder:font-semibold" : "w-24 px-1.5 py-1 text-sm placeholder:text-xs placeholder:font-medium",
             status === "error" ? "border-rose-400 bg-rose-50" : value.trim() ? "border-slate-400 bg-white" : "border-slate-200 bg-slate-50",
           )}
         />
+        {value.trim() !== saved.trim() && status !== "saving" ? (
+          <button
+            type="button"
+            // Keep focus so the box's blur doesn't save twice; the click saves.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={save}
+            className={cn(
+              "rounded-md bg-emerald-700 font-semibold text-white",
+              big ? "min-h-[44px] px-4 text-sm" : "px-2 py-1 text-xs",
+            )}
+          >
+            Save
+          </button>
+        ) : null}
         <span
           aria-live="polite"
-          className={cn("w-3 text-[11px] font-bold", status === "error" ? "text-rose-700" : "text-emerald-700")}
+          className={cn("w-3 text-[11px] font-bold", status === "error" ? "text-rose-500" : "text-emerald-500")}
           title={error ?? undefined}
         >
           {status === "saving" ? "…" : status === "saved" ? "✓" : status === "error" ? "!" : ""}

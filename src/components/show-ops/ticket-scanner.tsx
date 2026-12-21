@@ -462,13 +462,14 @@ export function DoorTicketScanner({ date, island }: { date: string; island: stri
   );
 }
 
-/** "Table 22" in big type, or a quiet "No table · sits anywhere" when unallocated. */
+/** "Table 22" in big type, or "Table · Unallocated" (Matty, 21 Dec). */
 function TableBadge({ table, className }: { table?: string | null; className?: string }) {
   if (!table) {
     return (
-      <p className={cn("rounded-xl bg-white/70 px-4 py-2 text-sm font-semibold text-slate-500 ring-1 ring-slate-200", className)}>
-        No table · sits anywhere
-      </p>
+      <div className={cn("flex items-baseline gap-3 rounded-xl bg-white/70 px-4 py-2 ring-1 ring-slate-300", className)}>
+        <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Table</span>
+        <span className="text-lg font-bold text-slate-600">Unallocated</span>
+      </div>
     );
   }
   return (
