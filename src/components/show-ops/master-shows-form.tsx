@@ -14,6 +14,7 @@ import {
   type MasterTicketType,
 } from "./ticket-types-editor";
 import { ExtrasEditor, type MasterExtra } from "./extras-editor";
+import { SpecialNightsEditor } from "./special-nights-editor";
 import { NumberInput } from "@/components/ui/number-input";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
 import { formatShowOpsMoney } from "@/lib/show-ops/calc";
@@ -47,6 +48,7 @@ export type MasterShowRow = {
   active: boolean | null;
   run_weekdays?: number[] | null;
   run_dates?: string[] | null;
+  extra_night_buses?: Record<string, string[]> | null;
   dark_dates?: string[] | null;
 };
 
@@ -97,7 +99,9 @@ export function MasterShowsForm({
   ticketTypesError = false,
   extras,
   extrasError = false,
+  busResorts,
 }: {
+  busResorts?: Record<string, string[]>;
   products: MasterShowRow[];
   islands: string[];
   highlightId?: string;
@@ -269,6 +273,7 @@ export function MasterShowsForm({
                   prefix={prefix}
                   islands={islands}
                   config={config}
+                  busResorts={busResorts}
                 />
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -416,11 +421,14 @@ export function ShowProductFields({
   prefix = "",
   islands,
   config,
+  busResorts,
 }: {
   product?: MasterShowRow;
   prefix?: string;
   islands: string[];
   config: ShowOpsConfig;
+  /** Island -> resorts with a coach, for the special-night bus picker. */
+  busResorts?: Record<string, string[]>;
 }) {
   const [island, setIsland] = useState(product?.island || islands[0] || "");
   const currency = showOpsCurrencyFor(config, island);
@@ -523,19 +531,12 @@ export function ShowProductFields({
               booked remain visible.
             </p>
           </div>
-          <label className="text-xs font-medium text-slate-600 sm:col-span-3 md:col-span-1">
-            Extra one-off nights
-            <textarea
-              name={name("run_dates")}
-              rows={2}
-              defaultValue={(product?.run_dates ?? []).map((d) => String(d).slice(0, 10)).join(", ")}
-              placeholder="2026-12-24, 2026-12-31"
-              className="mt-1 w-full rounded-lg border px-2 py-1.5 font-mono text-sm"
-            />
-            <span className="mt-1 block text-[11px] font-normal text-slate-500">
-              Dates the show runs on top of the regular days (YYYY-MM-DD, comma separated).
-            </span>
-          </label>
+          <SpecialNightsEditor
+            name={name}
+            initialDates={(product?.run_dates ?? []).map((d) => String(d).slice(0, 10))}
+            initialBuses={product?.extra_night_buses}
+            resorts={busResorts?.[island] ?? []}
+          />
           <label className="text-xs font-medium text-slate-600 sm:col-span-3 md:col-span-1">
             No show on
             <textarea

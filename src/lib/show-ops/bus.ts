@@ -33,28 +33,11 @@ export function parseStopRunsOn(runsOn: string | null | undefined): number[] {
   return days;
 }
 
-/**
- * Stops with no runs_on appear every night. Dated stops only appear on those
- * weekdays, except on an extra one-off night (a show's "Extra one-off nights",
- * e.g. a Sunday special): then every stop on the island runs (Joel, 21 Dec 2026).
- */
-export function stopRunsOnDate(
-  runsOn: string | null | undefined,
-  showDate: string | null | undefined,
-  extraNights?: Iterable<string> | null,
-): boolean {
+/** Stops with no runs_on appear every night. Dated stops only appear on those weekdays. */
+export function stopRunsOnDate(runsOn: string | null | undefined, showDate: string | null | undefined): boolean {
   const days = parseStopRunsOn(runsOn);
   if (!days.length || !showDate) return true;
-  if (isExtraNight(showDate, extraNights)) return true;
   return days.includes(isoWeekday(showDate));
-}
-
-/** True when showDate is one of the given extra one-off nights (YYYY-MM-DD, any time part ignored). */
-export function isExtraNight(showDate: string | null | undefined, extraNights?: Iterable<string> | null): boolean {
-  if (!showDate || !extraNights) return false;
-  const day = showDate.slice(0, 10);
-  for (const d of extraNights) if (String(d).slice(0, 10) === day) return true;
-  return false;
 }
 
 /**
@@ -85,26 +68,109 @@ export function pickupStopOffered(
     island?: string | null;
     showDate?: string | null;
     selectedId?: string | null;
-    /** The show's extra one-off nights: every stop runs on those. */
-    extraNights?: Iterable<string> | null;
+    /** Special nights on this stop's island (see specialNightPickups). */
+    specials?: SpecialNights | null;
   },
 ): boolean {
   if (opts.selectedId && stop.id === opts.selectedId) return true;
   if (isNoBusStop(stop)) return false;
   if (opts.island && stop.island && stop.island !== opts.island) return false;
-  return stopRunsOnDate(stop.runs_on, opts.showDate, opts.extraNights);
+  return stopRunsOnNight(stop, opts.showDate, opts.specials);
 }
 
 /**
- * A show's extra one-off nights that fall outside its regular run days, e.g.
- * Lanzarote's Sunday 3 Jan 2027 special. Pick-up day limits are lifted on these.
+ * Special nights (a show's "Extra one-off nights", e.g. Lanzarote's Sunday
+ * 3 Jan 2027). Joel, 21 Dec 2026: "add a special show, does it need a bus, yes,
+ * if so which bus". Saved per show as extra_night_buses: date -> the resorts
+ * the coach picks up from that night ([] = no bus).
  */
-export function showExtraNights(
-  product: { run_weekdays?: number[] | null; run_dates?: string[] | null } | null | undefined,
-): string[] {
-  if (!product?.run_dates?.length) return [];
+export type SpecialNightBuses = Record<string, string[]>;
+
+/** date -> resorts picked up that night, or null for every stop on the island. */
+export type SpecialNights = Map<string, string[] | null>;
+
+type SpecialShow = {
+  island?: string | null;
+  run_weekdays?: number[] | null;
+  run_dates?: string[] | null;
+  extra_night_buses?: SpecialNightBuses | null;
+};
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A show's special nights. A night with a bus choice saved uses it. A night
+ * without one that falls outside the regular run days opens every stop, so a
+ * special added before this choice existed still gets its bus.
+ */
+export function specialNightPickups(product: SpecialShow | null | undefined): SpecialNights {
+  const out: SpecialNights = new Map();
+  if (!product?.run_dates?.length) return out;
   const regular = new Set(product.run_weekdays ?? []);
-  return product.run_dates
-    .map((d) => String(d).slice(0, 10))
-    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !regular.has(isoWeekday(d)));
+  const chosen = product.extra_night_buses ?? {};
+  for (const raw of product.run_dates) {
+    const day = String(raw).slice(0, 10);
+    if (!ISO_DAY.test(day)) continue;
+    const picked = chosen[day];
+    if (Array.isArray(picked)) out.set(day, picked.map(String));
+    else if (!regular.has(isoWeekday(day))) out.set(day, null);
+  }
+  return out;
+}
+
+/** Merge several shows' special nights per island (null = every stop wins). */
+export function specialNightPickupsByIsland(products: SpecialShow[] | null | undefined): Map<string, SpecialNights> {
+  const byIsland = new Map<string, SpecialNights>();
+  for (const p of products ?? []) {
+    const island = p.island ?? "";
+    const merged = byIsland.get(island) ?? new Map();
+    for (const [day, resorts] of specialNightPickups(p)) {
+      const had = merged.get(day);
+      if (!merged.has(day)) merged.set(day, resorts);
+      else if (had === null || resorts === null) merged.set(day, null);
+      else merged.set(day, [...new Set([...had, ...resorts])]);
+    }
+    byIsland.set(island, merged);
+  }
+  return byIsland;
+}
+
+/** Does this stop get a coach on showDate? Special nights first, then the stop's own days. */
+export function stopRunsOnNight(
+  stop: { runs_on?: string | null; resort?: string | null },
+  showDate: string | null | undefined,
+  specials?: SpecialNights | null,
+): boolean {
+  const day = showDate ? showDate.slice(0, 10) : "";
+  if (day && specials?.has(day)) {
+    const resorts = specials.get(day);
+    if (resorts == null) return true;
+    const mine = (stop.resort ?? "").trim().toLowerCase();
+    return resorts.some((r) => r.trim().toLowerCase() === mine);
+  }
+  return stopRunsOnDate(stop.runs_on, showDate);
+}
+
+/** Resorts with a coach on an island, for the special-night bus picker (PDC never). */
+export function busResortsByIsland(
+  stops: { island?: string | null; resort?: string | null; zone?: string | null; active?: boolean | null }[] | null | undefined,
+): Record<string, string[]> {
+  const out: Record<string, Set<string>> = {};
+  for (const s of stops ?? []) {
+    if (s.active === false || !s.island || !s.resort?.trim() || isNoBusStop(s)) continue;
+    (out[s.island] ??= new Set()).add(s.resort.trim());
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort()]));
+}
+
+/** Clean a submitted {date: resorts[]} map: valid dates on the show only, strings only. */
+export function cleanSpecialNightBuses(raw: unknown, runDates: string[]): SpecialNightBuses {
+  const out: SpecialNightBuses = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const allowed = new Set(runDates.map((d) => String(d).slice(0, 10)));
+  for (const [day, resorts] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ISO_DAY.test(day) || !allowed.has(day) || !Array.isArray(resorts)) continue;
+    out[day] = [...new Set(resorts.map((r) => String(r).trim()).filter(Boolean))].slice(0, 20);
+  }
+  return out;
 }

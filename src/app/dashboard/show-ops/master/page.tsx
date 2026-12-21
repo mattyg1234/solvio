@@ -1,6 +1,7 @@
 import { PartnerBillingAddressFields } from "@/components/show-ops/partner-billing-address";
 import { PartnerBillingFields } from "@/components/show-ops/partner-billing-fields";
 import { loadDirectoryHotels, loadDirectoryStops } from "@/lib/show-ops/directory-data";
+import { busResortsByIsland } from "@/lib/show-ops/bus";
 import { hotelNamesForStops } from "@/lib/show-ops/directory-search";
 import {
   upsertBusOrderAction,
@@ -132,6 +133,7 @@ export default async function MasterDataPage({
     { data: hotels },
     { data: busOrders },
     { data: rates },
+    { data: busStopResorts },
   ] = await Promise.all([
     tab === "partners"
       ? sb
@@ -165,7 +167,16 @@ export default async function MasterDataPage({
           .eq("business_id", biz)
           .order("name")
       : Promise.resolve({ data: [] as never[] }),
+    tab === "shows"
+      ? sb
+          .from("show_bus_stops")
+          .select("island,resort,zone,active")
+          .eq("business_id", biz)
+          .eq("active", true)
+          .limit(2000)
+      : Promise.resolve({ data: [] as never[] }),
   ]);
+  const busResorts = busResortsByIsland(busStopResorts ?? []);
 
   const ticketTypes: import("@/components/show-ops/ticket-types-editor").MasterTicketType[] =
     [];
@@ -419,7 +430,7 @@ export default async function MasterDataPage({
             </summary>
             <form action={upsertProductAction} className="mt-4 space-y-4">
               <input type="hidden" name="tab" value="shows" />
-              <ShowProductFields islands={islands} config={ctx.config} />
+              <ShowProductFields islands={islands} config={ctx.config} busResorts={busResorts} />
               <SubmitOnce className={SHOW_OPS_PRIMARY_BTN}>Add show</SubmitOnce>
             </form>
           </details>
@@ -437,6 +448,7 @@ export default async function MasterDataPage({
             config={ctx.config}
             extras={extras}
             extrasError={extrasError}
+            busResorts={busResorts}
             ticketTypes={ticketTypes}
             ticketTypesError={ticketTypesError}
             products={pinCreated((products ?? []) as never, created)}

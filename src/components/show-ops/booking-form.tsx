@@ -39,7 +39,7 @@ import {
   type ShowOpsPricingSnapshot,
 } from "@/lib/show-ops/calc";
 import { pickRatePrice, type RatePriceRow } from "@/lib/show-ops/rate-cards";
-import { parseStopRunsOn, pickupStopOffered, showExtraNights, stopRunsOnDate } from "@/lib/show-ops/bus";
+import { parseStopRunsOn, pickupStopOffered, specialNightPickupsByIsland, stopRunsOnNight } from "@/lib/show-ops/bus";
 import { isReceptionPartner, partnerSellsOnIsland } from "@/lib/show-ops/partners";
 import {
   PRIVATE_ACCOMMODATIONS,
@@ -83,6 +83,8 @@ export type BookingFormProduct = {
   run_weekdays?: number[] | null;
   /** Extra one-off nights this show runs. */
   run_dates?: string[] | null;
+  /** Special-night bus choice: date -> resorts picked up ([] = no bus). */
+  extra_night_buses?: Record<string, string[]> | null;
   /** Nights the show does not run despite its weekdays. */
   dark_dates?: string[] | null;
   /** Future (and current) nights that already have bookings for this show. */
@@ -501,39 +503,38 @@ export function ShowOpsBookingForm({
     (hotel?.bus_stop_id
       ? (stops.find((s) => s.id === hotel.bus_stop_id) ?? null)
       : null);
-  /** Extra one-off nights (specials) pick up from every stop on the island. */
-  //  Before a show is picked, use the extra nights of every show on the stop's island.
-  const extraNightsByIsland = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const p of baseProduct ? [baseProduct] : products) {
-      const nights = showExtraNights(p);
-      if (nights.length) map.set(p.island, [...(map.get(p.island) ?? []), ...nights]);
-    }
-    return map;
-  }, [baseProduct, products]);
-  const nightsFor = (island: string | null | undefined) =>
-    baseProduct ? (extraNightsByIsland.get(baseProduct.island) ?? []) : (extraNightsByIsland.get(island ?? "") ?? []);
+  // Special nights: the chosen show's bus choice, or every show on the stop's island before one is picked.
+  const specialsByIsland = useMemo(
+    () => specialNightPickupsByIsland(baseProduct ? [baseProduct] : products),
+    [baseProduct, products],
+  );
+  const specialsFor = (island: string | null | undefined) =>
+    specialsByIsland.get((baseProduct ? baseProduct.island : island) ?? "") ?? null;
   const islandStops = stops.filter((s) =>
     pickupStopOffered(s, {
       island: activeIsland || undefined,
       showDate,
       selectedId: pickupStopId,
-      extraNights: nightsFor(s.island),
+      specials: specialsFor(s.island),
     }),
   );
   /** Bus pick-up chosen from an area that has no pick-up on that weekday (e.g. Costa Teguise on a Tuesday). */
   const stopBlocked = Boolean(
-    transport && stop && showDate && !stopRunsOnDate(stop.runs_on, showDate, nightsFor(stop.island)),
+    transport && stop && showDate && !stopRunsOnNight(stop, showDate, specialsFor(stop.island)),
   );
   const stopBlockedMessage = useMemo(() => {
     if (!stopBlocked || !stop || !showDate) return null;
     const area = stop.resort || stop.stop_name;
+    if (specialsFor(stop.island)?.has(showDate.slice(0, 10))) {
+      return `No coach from ${area} on this special night. Pick another pick-up, or own way / private.`;
+    }
     const days = parseStopRunsOn(stop.runs_on)
       .sort((a, b) => a - b)
       .map((n) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][n]);
     const dayList = days.length > 1 ? `${days.slice(0, -1).join(", ")} & ${days[days.length - 1]}` : days[0] ?? "";
     return `No pick-up from ${area} on ${showOpsDayName(showDate) ?? "that day"}s. ${area} pick-ups are ${dayList}.`;
-  }, [stopBlocked, stop, showDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- specialsFor only reads specialsByIsland/baseProduct
+  }, [stopBlocked, stop, showDate, specialsByIsland, baseProduct]);
 
   useEffect(() => {
     if (skipHotelFollow.current) {
