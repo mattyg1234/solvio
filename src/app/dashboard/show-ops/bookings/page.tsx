@@ -112,7 +112,7 @@ export default async function AllBookingsPage({
   let query = ctx.supabase
     .from("show_bookings")
     .select(
-      "id,booking_ref,guest_name,guest_mobile,guest_email,show_name,show_date,hotel_name,pickup_stop_name,pickup_time,supplier_name,island,adults,children,infants,total_cost,deposit_amount,balance_remaining,nett_total,payment_status,billing_mode,created_at,cancelled_at,arrived_at,arrived_pax,door_pay_method,no_show,dietary_required,dietary_notes,supplier_ticket_number,office_comments,transport_required,sales_channel,payment_method,pickup_kind,cancel_request_status",
+      "id,booking_ref,guest_name,guest_mobile,guest_email,show_name,show_date,hotel_name,pickup_stop_name,pickup_time,supplier_name,island,adults,children,infants,total_cost,deposit_amount,balance_remaining,nett_total,payment_status,billing_mode,created_at,cancelled_at,arrived_at,arrived_pax,door_pay_method,no_show,dietary_required,dietary_notes,supplier_ticket_number,office_comments,transport_required,sales_channel,payment_method,pickup_kind,cancel_request_status,cancel_reason",
       { count: "exact" },
     )
     .eq("business_id", ctx.business.id)
@@ -122,7 +122,8 @@ export default async function AllBookingsPage({
     .order("booking_ref_num", { ascending: false, nullsFirst: false })
     .range(fromIdx, toIdx);
 
-  if (!includeCancelled) query = query.is("cancelled_at", null);
+  // Cancellations tab (Joel, 27 Dec 2026): partner requests still waiting AND every processed cancellation.
+  if (!includeCancelled && !requestsOnly) query = query.is("cancelled_at", null);
   if (pay === "cancelled") query = query.not("cancelled_at", "is", null);
   if (pay === "invoice") query = query.eq("billing_mode", "invoice");
   if (pay === "unpaid" || pay === "partial" || pay === "paid") {
@@ -133,7 +134,7 @@ export default async function AllBookingsPage({
   if (from) query = query.gte("show_date", from);
   if (to) query = query.lte("show_date", to);
   if (showFilter) query = query.eq("show_name", showFilter);
-  if (requestsOnly) query = query.eq("cancel_request_status", "pending");
+  if (requestsOnly) query = query.or("cancel_request_status.eq.pending,cancelled_at.not.is.null");
   if (door === "in") query = query.not("arrived_at", "is", null);
   if (door === "absent") query = query.eq("no_show", true);
   if (door === "cash") query = query.eq("door_pay_method", "cash");
@@ -273,7 +274,9 @@ export default async function AllBookingsPage({
       statusClass: payBadgeClass(payView.label),
       doorLabel: `${arrival.doorLabel}${doorPay ? ` · ${doorPay}` : ""}`,
       diet: r.dietary_required ? r.dietary_notes || "Diet" : null,
-      comments: r.office_comments,
+      comments: requestsOnly && r.cancelled_at && r.cancel_reason
+        ? [`Cancelled: ${r.cancel_reason}`, r.office_comments].filter(Boolean).join(" · ")
+        : r.office_comments,
       ticket: r.supplier_ticket_number,
       supplier: r.supplier_name,
       paymentMethod: r.payment_method ? (SHOW_OPS_PAYMENT_METHOD_LABELS as Record<string, string>)[r.payment_method] ?? r.payment_method : null,
@@ -346,7 +349,7 @@ export default async function AllBookingsPage({
           Last {LATEST_BOOKINGS_LIMIT} taken
         </ShowOpsPill>
         <ShowOpsPill href="/dashboard/show-ops/bookings?all=1&requests=1" on={requestsOnly}>
-          Cancel requests
+          Cancellations
         </ShowOpsPill>
       </div>
       {sp.created ? (

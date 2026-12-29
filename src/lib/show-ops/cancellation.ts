@@ -68,3 +68,27 @@ export function cancelledChargeNote(row: CancellationRow): string | null {
   if (row.cancelled_at && row.cancel_charge === "charge") return "Cancelled late — charged in full";
   return null;
 }
+
+/**
+ * Who cancelled (Joel, 27 Dec 2026). Every role can cancel, but must say which
+ * of these it was; the label leads the saved cancel_reason so the
+ * Cancellations tab and history read it back without a new column.
+ */
+export type CancelSource = "guest_direct" | "guest_platform" | "supplier";
+
+export const CANCEL_SOURCE_LABELS: Record<CancelSource, string> = {
+  guest_direct: "Guest cancelled direct",
+  guest_platform: "Guest cancelled via platform",
+  supplier: "Supplier cancelled",
+};
+
+export function parseCancelSource(raw: unknown): CancelSource | null {
+  const v = String(raw ?? "").trim();
+  return Object.hasOwn(CANCEL_SOURCE_LABELS, v) ? (v as CancelSource) : null;
+}
+
+/** "Guest cancelled via platform — GYG email 27/12" (note optional, trimmed to 300 chars). */
+export function cancelReasonText(source: CancelSource, note: unknown): string {
+  const extra = String(note ?? "").trim().slice(0, 300);
+  return extra ? `${CANCEL_SOURCE_LABELS[source]} — ${extra}` : CANCEL_SOURCE_LABELS[source];
+}

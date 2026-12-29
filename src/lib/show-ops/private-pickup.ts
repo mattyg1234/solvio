@@ -163,3 +163,17 @@ export function zoneOptionsFromStops(
     })
     .sort((a, b) => a.code.localeCompare(b.code));
 }
+
+/**
+ * What the Hotel picker should show when a saved booking is opened in Edit.
+ * Private stays are saved with hotel_id null + private_accommodation, so a bare
+ * hotel_id default left the picker on "—" and every edit had to re-pick
+ * Private (Joel, 27 Dec 2026). Bring back the Private choice instead.
+ */
+export function editHotelDefault(booking: {
+  hotel_id?: string | null;
+  private_accommodation?: string | null;
+}): string {
+  if (booking.hotel_id) return booking.hotel_id;
+  return parsePrivateAccommodation(booking.private_accommodation) ? PRIVATE_HOTEL_OPTION : "";
+}

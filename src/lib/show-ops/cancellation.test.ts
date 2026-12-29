@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  parseCancelSource,
+  cancelReasonText,
   cancellationRequestWindow,
   cancelledChargeNote,
   defaultCancellationCharge,
@@ -54,4 +56,12 @@ test("office today is a Canary-time calendar date", () => {
   assert.equal(showOpsTodayIso(new Date("2026-10-10T23:30:00Z")), "2026-10-11");
   // Same instant in winter (WET, UTC+0) is still 26 Oct.
   assert.equal(showOpsTodayIso(new Date("2026-11-26T23:30:00Z")), "2026-11-26");
+});
+
+test("cancel source is required and leads the saved reason", () => {
+  assert.equal(parseCancelSource("guest_platform"), "guest_platform");
+  assert.equal(parseCancelSource(""), null);
+  assert.equal(parseCancelSource("toString"), null);
+  assert.equal(cancelReasonText("guest_platform", "  GYG email  "), "Guest cancelled via platform — GYG email");
+  assert.equal(cancelReasonText("supplier", ""), "Supplier cancelled");
 });
