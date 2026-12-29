@@ -42,7 +42,7 @@ import {
   showOpsAmountDue,
 } from "@/lib/show-ops/calc";
 import { MAX_BUSES, parseSeatsByBus } from "@/lib/show-ops/bus-seats";
-import { cancellationRequestWindow, cancelledChargeNote, showOpsTodayIso } from "@/lib/show-ops/cancellation";
+import { cancelReasonText, cancellationRequestWindow, cancelledChargeNote, parseCancelSource, showOpsTodayIso } from "@/lib/show-ops/cancellation";
 import { normalisePartnerIslands } from "@/lib/show-ops/partners";
 import { createShowOpsDepositCheckoutSession } from "@/lib/show-ops/deposit-checkout";
 import {
@@ -2787,15 +2787,18 @@ export async function updateBookingAction(
 export async function cancelBookingAction(
   formData: FormData,
 ): Promise<{ ok: true; id?: string; message?: string } | { ok: false; message: string }> {
-  const ctx = await requireShowOpsAction("office", "bookings");
+  // Every desk role cancels (Joel, 27 Dec 2026): Reservation logins were getting the error page.
+  const ctx = await requireShowOpsAction("booker", "bookings");
   const id = String(formData.get("id") ?? "").trim();
-  const reason = String(formData.get("cancel_reason") ?? "").trim();
+  const source = parseCancelSource(formData.get("cancel_source"));
   if (!id) return { ok: false, message: "Missing booking id." };
-  if (!reason) return { ok: false, message: "Give a cancel reason." };
+  if (!source) return { ok: false, message: "Choose who cancelled: guest direct, via platform, or supplier." };
+  const reason = cancelReasonText(source, formData.get("cancel_reason"));
+  const chargeRaw = String(formData.get("charge") ?? "").trim();
 
   const { data: existing } = await ctx.supabase
     .from("show_bookings")
-    .select("id,booking_ref,invoice_id,cancelled_at,product_id,show_date")
+    .select("id,booking_ref,invoice_id,cancelled_at,product_id,show_date,billing_mode")
     .eq("id", id)
     .eq("business_id", ctx.business.id)
     .maybeSingle();
@@ -2811,6 +2814,8 @@ export async function cancelBookingAction(
       cancelled_at: new Date().toISOString(),
       cancelled_by: ctx.user.id,
       cancel_reason: reason,
+      // Invoice partners: "charge" keeps it on their invoice in full (no refund).
+      cancel_charge: existing.billing_mode === "invoice" && chargeRaw === "charge" ? "charge" : null,
       updated_by: ctx.user.id,
       updated_at: new Date().toISOString(),
     })
@@ -2833,7 +2838,11 @@ export async function resendGuestTicketFormAction(formData: FormData): Promise<v
 
 export async function cancelBookingFormAction(formData: FormData): Promise<void> {
   const res = await cancelBookingAction(formData);
-  if (!res.ok) throw new Error(res.message);
+  if (!res.ok) {
+    // Say why on the booking page instead of the "That didn't go through" error screen.
+    const id = String(formData.get("id") ?? "").trim();
+    redirect(`/dashboard/show-ops/bookings/${id}?request=failed&msg=${encodeURIComponent(res.message)}`);
+  }
   redirect("/dashboard/show-ops/bookings?cancelled=1");
 }
 
@@ -2845,7 +2854,7 @@ export async function cancelBookingFormAction(formData: FormData): Promise<void>
 export async function decideCancellationRequestAction(
   formData: FormData,
 ): Promise<{ ok: true; id: string; message: string } | { ok: false; message: string }> {
-  const ctx = await requireShowOpsAction("office", "bookings");
+  const ctx = await requireShowOpsAction("booker", "bookings");
   const id = String(formData.get("id") ?? "").trim();
   const decision = String(formData.get("decision") ?? "").trim();
   const charge = String(formData.get("charge") ?? "").trim();

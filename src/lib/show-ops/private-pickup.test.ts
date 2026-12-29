@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  editHotelDefault,
+  PRIVATE_HOTEL_OPTION,
   isPrivatePickupLabel,
   parsePickupKind,
   parsePrivateAccommodation,
@@ -73,4 +75,11 @@ test("zone options come from that island's stops, labelled by the common resort 
     ["TFS"],
   );
   assert.equal(zoneOptionsFromStops(stops, "").length, 3);
+});
+
+test("editHotelDefault: private stays reopen on Private, hotels on their hotel", () => {
+  assert.equal(editHotelDefault({ hotel_id: "h1", private_accommodation: null }), "h1");
+  assert.equal(editHotelDefault({ hotel_id: null, private_accommodation: "unknown" }), PRIVATE_HOTEL_OPTION);
+  assert.equal(editHotelDefault({ hotel_id: null, private_accommodation: "airbnb" }), PRIVATE_HOTEL_OPTION);
+  assert.equal(editHotelDefault({ hotel_id: null, private_accommodation: null }), "");
 });

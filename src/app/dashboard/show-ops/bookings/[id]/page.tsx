@@ -25,7 +25,7 @@ import {
   formatShowOpsMoney,
   round2,
 } from "@/lib/show-ops/calc";
-import { defaultCancellationCharge, showOpsTodayIso } from "@/lib/show-ops/cancellation";
+import { CANCEL_SOURCE_LABELS, defaultCancellationCharge, showOpsTodayIso } from "@/lib/show-ops/cancellation";
 import { confirmationAvailableFor } from "@/lib/show-ops/confirmation-pdf";
 import {
   formatBookingChanges,
@@ -38,6 +38,7 @@ import {
 } from "@/lib/show-ops/nights";
 import {
   PRIVATE_ACCOMMODATION_LABELS,
+  editHotelDefault,
   pickupKindFromBooking,
   type PrivateAccommodation,
 } from "@/lib/show-ops/private-pickup";
@@ -129,6 +130,17 @@ export default async function EditBookingPage({
       .eq("booking_id", id)
       .order("paid_at", { ascending: true }),
   ]);
+
+  // A hotel switched off since the booking was made still has to show in Edit, or the picker drops to "—".
+  if (booking.hotel_id && hotels && !hotels.some((h) => h.id === booking.hotel_id)) {
+    const { data: ownHotel } = await ctx.supabase
+      .from("show_hotels")
+      .select("id,name,island,bus_stop_id,active")
+      .eq("business_id", biz)
+      .eq("id", booking.hotel_id)
+      .maybeSingle();
+    if (ownHotel) hotels.push(ownHotel as (typeof hotels)[number]);
+  }
 
   if (productsError)
     throw new Error(
@@ -437,7 +449,7 @@ export default async function EditBookingPage({
               guest_mobile: booking.guest_mobile,
               guest_email: booking.guest_email,
               product_id: booking.product_id,
-              hotel_id: booking.hotel_id,
+              hotel_id: editHotelDefault(booking),
               pickup_stop_id: booking.pickup_stop_id,
               supplier_id: booking.supplier_id,
               transport_required: booking.transport_required,
@@ -538,15 +550,39 @@ export default async function EditBookingPage({
             className="mt-6 space-y-2 border-t border-slate-200 pt-4"
           >
             <input type="hidden" name="id" value={booking.id} />
+            <p className="text-sm font-semibold text-slate-700">Cancel this booking</p>
             <label className="block text-sm text-slate-700">
-              Cancel this booking
+              Who cancelled?
+              <select name="cancel_source" required defaultValue="" className="mt-1 w-full rounded-lg border bg-white px-3 py-2">
+                <option value="" disabled>Choose one…</option>
+                {Object.entries(CANCEL_SOURCE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm text-slate-700">
+              Note (optional)
               <input
                 name="cancel_reason"
-                required
-                placeholder="Guest cancelled / no-show / duplicate…"
+                placeholder="e.g. GYG email 27/12, rebooked as MHT-1050"
                 className="mt-1 w-full rounded-lg border px-3 py-2"
               />
             </label>
+            {booking.billing_mode === "invoice" ? (
+              <fieldset className="space-y-1 text-sm text-slate-700">
+                <legend>Does the partner still pay?</legend>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="charge" value="write_off" defaultChecked /> No, take it off their invoice
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="charge" value="charge" /> Yes, no refund: keep it on their invoice in full
+                </label>
+              </fieldset>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Anything the guest already paid stays recorded on the booking (no refund). Add a refund separately if you give money back.
+              </p>
+            )}
             <button
               type="submit"
               className="rounded-lg bg-rose-700 px-3 py-2 text-sm text-white"
