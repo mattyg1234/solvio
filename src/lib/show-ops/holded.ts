@@ -196,6 +196,8 @@ type PackLine = {
   /** The net the Hub saved for the line; checked against the tax-included maths before sending. */
   net_total?: number | string | null;
   notes?: string | null;
+  /** The island of the booking behind the line, for packs that cover several islands (one Viator invoice for all of them). */
+  island?: string | null;
 };
 
 type Pack = {
@@ -244,6 +246,25 @@ export function holdedOfficeTag(where: { island?: string | null; name?: string |
   const first = String(where.name ?? "").trim().toLowerCase().split(/[^a-z0-9]+/)[0] ?? "";
   const fromName = OFFICE_PREFIX[first] ?? null;
   return prefer === "name" ? fromName ?? fromIsland : fromIsland ?? fromName;
+}
+
+/**
+ * Every office a partner or pack belongs to. One company partner (Viator, Get Your Guide, Tiqets) sells on
+ * several islands and sends MHT one invoice for all of them, so its contact and invoices carry each island's tag.
+ * A name prefix (TFS/ACE/LPA) still wins, so island partners keep exactly one tag.
+ */
+export function holdedOfficeTags(islands: Array<string | null | undefined>, name?: string | null): HoldedOfficeTag[] {
+  const fromName = holdedOfficeTag({ name }, "name");
+  if (fromName) return [fromName];
+  const out: HoldedOfficeTag[] = [];
+  for (const raw of islands) {
+    for (const island of String(raw ?? "").split(",")) {
+      const tag = ISLAND_OFFICE_TAG[holdedTag(island)];
+      if (tag && !out.includes(tag)) out.push(tag);
+    }
+  }
+  const order: HoldedOfficeTag[] = ["ACE", "TFS", "LPA", "UK"];
+  return out.sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
 /** Tags the Hub used to add before MHT settled on ACE/TFS/LPA only; dropped when a contact is updated. */
@@ -297,9 +318,9 @@ export function holdedContactFromSupplier(s: {
   is_person?: boolean | null;
   island?: string | null;
 }): HoldedContactInput {
-  // A partner's office comes from its name prefix first (TFS/ACE/LPA is how Joel files them), then its island.
-  const office = holdedOfficeTag({ island: s.island, name: s.name }, "name");
-  const tags: string[] = office ? [office] : [];
+  // A partner's office comes from its name prefix first (TFS/ACE/LPA is how Joel files them), then its island(s):
+  // a company partner listed on several islands gets each island's tag.
+  const tags: string[] = holdedOfficeTags([s.island], s.name);
   const legal = String(s.legal_name || s.name).trim();
   const trade = String(s.name || "").trim();
   const clean = (v: unknown) => String(v ?? "").trim() || null;
@@ -394,7 +415,7 @@ export function holdedItemsFromLines(
       const who = [String(l.guest_name || "").trim(), ref, ticket].filter(Boolean).join(" ");
       const gross = Math.round((adults * adultUnit + children * childUnit) * 100) / 100;
       out.push({
-        name: bookingItemName || base,
+        name: bookingItemName || (l.island ? `MHT ${l.island}` : base),
         desc: [who, pax, String(l.notes || "").trim()].filter(Boolean).join(" · "),
         units: 1,
         subtotal: pricesIncludeTax ? includedNet(l, gross, rate) : gross,
@@ -425,9 +446,10 @@ export function holdedInvoiceFromPack(
   opts: { pricesIncludeTax?: boolean } = {},
 ): HoldedInvoiceInput {
   const ref = pack.invoice_number ? ` · Solvio ${pack.invoice_number}` : "";
-  // The only tag MHT uses on invoices is the office it bills from: ACE, TFS or LPA.
+  // The only tag MHT uses on invoices is the office it bills from: ACE, TFS or LPA. A company invoice
+  // covering several islands (Viator, Get Your Guide, Tiqets) carries the tag of each island on it.
   const office = holdedOfficeTag({ island: pack.island, name: pack.supplier_name });
-  const tags: string[] = office ? [office] : [];
+  const tags: string[] = office ? [office] : holdedOfficeTags(lines.map((l) => l.island));
   const notes = [pack.notes?.trim(), `Solvio pack ${pack.id}`].filter(Boolean).join("\n");
   const input: HoldedInvoiceInput = {
     contactId,

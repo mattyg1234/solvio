@@ -13,7 +13,7 @@ import {
   approvalForRate,
   approvalFromTax,
   holdedContactFromSupplier,
-  holdedOfficeTag,
+  holdedOfficeTags,
   holdedErrorMessage,
   holdedInvoiceFromPack,
   parseIgicApprovals,
@@ -158,13 +158,15 @@ export async function tagHoldedPartnersAction(): Promise<void> {
       .not("holded_contact_id", "is", null)
       .order("name");
     for (const p of (data ?? []) as Array<{ id: string; name: string; island: string | null; holded_contact_id: string }>) {
-      const office = holdedOfficeTag({ island: p.island, name: p.name }, "name");
-      if (!office) { untagged += 1; continue; }
+      // A company partner on several islands (Viator, Get Your Guide, Tiqets) gets each island's tag.
+      const offices = holdedOfficeTags([p.island], p.name);
+      if (!offices.length) { untagged += 1; continue; }
       try {
-        const r = await client.tagContact(p.holded_contact_id, office);
-        if (r === "tagged") tagged += 1;
-        else if (r === "already") already += 1;
-        else failed.push(`${p.name} (not in Holded)`);
+        const results = [];
+        for (const office of offices) results.push(await client.tagContact(p.holded_contact_id, office));
+        if (results.includes("missing")) failed.push(`${p.name} (not in Holded)`);
+        else if (results.includes("tagged")) tagged += 1;
+        else already += 1;
       } catch (err) {
         failed.push(`${p.name}: ${safeMessage(err)}`);
       }
@@ -331,13 +333,23 @@ type SendOutcome = { outcome: "sent" | "error" | "reconcile" | "existing"; messa
 async function holdedPayloadForPack(ctx: ShowOpsContext, inv: InvoiceRow, client: HoldedClient, approvals: Record<string, HoldedIgicTaxApproval>) {
   const { data: lines } = await ctx.supabase.from("show_invoice_lines").select("*").eq("invoice_id", inv.id).eq("business_id", ctx.business.id).order("guest_name");
   if (!lines?.length) throw new Error("This invoice has no lines.");
+  // A company pack covering several islands (one Viator invoice for all of them): each line is named and tagged by its booking's island.
+  let packLines = lines as Array<Record<string, unknown>>;
+  if (!inv.island) {
+    const bookingIds = [...new Set(packLines.map((l) => l.booking_id ?? l.source_booking_id).filter(Boolean).map(String))];
+    const { data: islands } = bookingIds.length
+      ? await ctx.supabase.from("show_bookings").select("id,island").eq("business_id", ctx.business.id).in("id", bookingIds)
+      : { data: [] as Array<{ id: string; island: string | null }> };
+    const islandOf = new Map((islands ?? []).map((b) => [String(b.id), b.island ? String(b.island) : null]));
+    packLines = packLines.map((l) => ({ ...l, island: islandOf.get(String(l.booking_id ?? l.source_booking_id ?? "")) ?? null }));
+  }
   const taxes = await client.listTaxes();
   const contactId = await ensureHoldedContact(ctx, client, inv.supplier_id, inv.supplier_name, {
     name: inv.recipient_name,
     taxId: inv.recipient_tax_id,
     address: inv.recipient_address,
   });
-  return holdedInvoiceFromPack(inv as Parameters<typeof holdedInvoiceFromPack>[0], lines, contactId, (rate) => approvalForRate(approvals, rate), taxes, {
+  return holdedInvoiceFromPack(inv as Parameters<typeof holdedInvoiceFromPack>[0], packLines as Parameters<typeof holdedInvoiceFromPack>[1], contactId, (rate) => approvalForRate(approvals, rate), taxes, {
     pricesIncludeTax: ctx.config.invoice.pricesIncludeTax,
   });
 }

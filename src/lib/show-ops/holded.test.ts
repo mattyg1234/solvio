@@ -5,6 +5,7 @@ import {
   holdedContactBody,
   holdedContactFromSupplier,
   holdedOfficeTag,
+  holdedOfficeTags,
   mergeContactTags,
   holdedInvoiceFromPack,
   holdedInvoiceListRow,
@@ -71,6 +72,28 @@ test("office tags: only ACE, TFS or LPA, from the island or the partner's name p
   assert.deepEqual(holdedContactFromSupplier({ name: "Eventbrite", island: "ALL" }).tags, []);
   const pack = { id: "p", supplier_name: "LPA Sunny", invoice_number: null, period_start: "2026-11-01", period_end: "2026-11-30", invoice_date: "2026-11-30", due_date: null, island: null, currency: "eur", notes: null };
   assert.deepEqual(holdedInvoiceFromPack(pack, [], "c", () => null).tags, ["LPA"]);
+});
+
+test("company partner on every island (Viator, GYG, Tiqets): one invoice, each line named and tagged by its island", () => {
+  assert.deepEqual(holdedOfficeTags(["Lanzarote, Tenerife, Gran Canaria"], "Viator"), ["ACE", "TFS", "LPA"]);
+  assert.deepEqual(holdedOfficeTags(["Tenerife"], "Get Your Guide"), ["TFS"]);
+  // An island partner keeps its single prefix tag.
+  assert.deepEqual(holdedOfficeTags(["Lanzarote, Tenerife"], "TFS Ticket Box"), ["TFS"]);
+  assert.deepEqual(holdedOfficeTags(["ALL"], "Eventbrite"), []);
+  assert.deepEqual(holdedContactFromSupplier({ name: "Tiqets", island: "Lanzarote, Tenerife, Gran Canaria" }).tags, ["ACE", "TFS", "LPA"]);
+
+  const pack = { id: "p", supplier_name: "Viator", invoice_number: null, period_start: "2026-12-01", period_end: "2026-12-31", invoice_date: "2026-12-31", due_date: null, island: null, currency: "eur", notes: null };
+  const lines = [
+    { booking_ref: "MHT-1", guest_name: "Smith", adults: 2, adult_unit_price: 30, vat_rate: 7, island: "Tenerife" },
+    { booking_ref: "MHT-2", guest_name: "Jones", adults: 1, adult_unit_price: 30, vat_rate: 7, island: "Lanzarote" },
+  ];
+  const doc = holdedInvoiceFromPack(pack, lines, "c", () => IGIC_7, TAXES);
+  assert.deepEqual(doc.tags, ["ACE", "TFS"]);
+  assert.deepEqual(doc.items.map((i) => i.name), ["MHT Tenerife", "MHT Lanzarote"]);
+  // A one-island pack is unchanged: one tag, every line named after the pack's island.
+  const one = holdedInvoiceFromPack({ ...pack, island: "Tenerife" }, lines, "c", () => IGIC_7, TAXES);
+  assert.deepEqual(one.tags, ["TFS"]);
+  assert.deepEqual(one.items.map((i) => i.name), ["MHT Tenerife", "MHT Tenerife"]);
 });
 
 test("contact update keeps the office's tags, drops the Hub's old ones, no case duplicates", () => {

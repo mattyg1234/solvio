@@ -72,6 +72,18 @@ test("the partner row: website → the island's MHT Web, GYG → the island's GY
   assert.equal(matchSupplier(SUPPLIERS, "marketplace", "Tiqets", "Tenerife")?.id, "s-tiqets");
   assert.equal(matchSupplier(SUPPLIERS, "marketplace", "Viator", "Tenerife"), null);
   assert.equal(matchSupplier(SUPPLIERS, "getyourguide", "GetYourGuide", "Gran Canaria"), null);
+
+  // One partner per company (Ruth, 16 Dec 2026): the island comes from the show, the partner is the same everywhere.
+  const merged: CatalogSupplier[] = [
+    { id: "s-gyg", name: "Get Your Guide", island: "Lanzarote, Tenerife, Gran Canaria", partner_type: "GYG", billing_mode: "invoice" },
+    { id: "s-viator", name: "Viator", island: "Lanzarote, Tenerife, Gran Canaria", partner_type: "Online Agency", billing_mode: "invoice" },
+    { id: "s-tiq", name: "Tiqets", island: "Lanzarote, Tenerife, Gran Canaria", partner_type: "Online Agency", billing_mode: "invoice" },
+  ];
+  for (const island of ["Lanzarote", "Tenerife", "Gran Canaria"]) {
+    assert.equal(matchSupplier(merged, "getyourguide", "GetYourGuide", island)?.id, "s-gyg");
+    assert.equal(matchSupplier(merged, "marketplace", "Viator", island)?.id, "s-viator");
+    assert.equal(matchSupplier(merged, "marketplace", "Tiqets", island)?.id, "s-tiq");
+  }
 });
 
 test("hotels: exact name without the filler words, then a clear containment, per island", () => {
