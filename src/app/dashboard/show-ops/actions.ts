@@ -292,6 +292,8 @@ export type TicketScanResult = {
   comments?: string | null;
   /** Special meal text, when the booking has one. */
   dietary?: string | null;
+  /** A ticket photo (partner voucher) is already on the booking. */
+  hasTicketPhoto?: boolean;
   outstanding?: number;
   /** Joel, 20 Dec: money still to take at the Door, so the scan screen can offer Paid cash / Paid on card. */
   payDue?: boolean;
@@ -317,7 +319,7 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
   const { data: booking } = await ctx.supabase
     .from("show_bookings")
     .select(
-      "id,booking_ref,guest_name,show_name,show_date,island,cancelled_at,arrived_at,arrived_pax,adults,children,infants,total_cost,balance_remaining,billing_mode,supplier_id,invoice_id,no_show_charge,door_pay_method,legacy_id,table_number,office_comments,dietary_required,dietary_notes",
+      "id,booking_ref,guest_name,show_name,show_date,island,cancelled_at,arrived_at,arrived_pax,adults,children,infants,total_cost,balance_remaining,billing_mode,supplier_id,invoice_id,no_show_charge,door_pay_method,legacy_id,table_number,office_comments,dietary_required,dietary_notes,no_show_proof_path",
     )
     .eq("ticket_token", token)
     .eq("business_id", ctx.business.id)
@@ -340,6 +342,8 @@ async function loadScannedTicket(ctx: Awaited<ReturnType<typeof requireShowOpsCo
     // Richard, 21 Dec: the table goes on the slip handed over at check-in; Matty: the office comment shows too.
     tableNumber: (booking.table_number as string | null) || null,
     comments: ((booking.office_comments as string | null) ?? "").trim() || null,
+    // Joel, 1 Jan 2027: the pop-up can take the ticket photo before Cash / Card / All in.
+    hasTicketPhoto: Boolean(booking.no_show_proof_path),
     dietary: booking.dietary_required
       ? ((booking.dietary_notes as string | null) ?? "").trim().replace(/^(yes|y|si|sí|true)$/i, "") || "Special meal (see comments)"
       : null,
@@ -1720,7 +1724,7 @@ export async function setBookingTableAction(
    */
   mode: "check" | "move" | "share" = "check",
 ): Promise<
-  | { ok: true; table: string | null; moved?: Array<{ id: string; name: string; pax: number }> }
+  | { ok: true; table: string | null; moved?: Array<{ id: string; name: string; pax: number }>; sharedWith?: string }
   | { ok: false; message: string; takenBy?: string }
 > {
   const ctx = await requireShowOpsAction("booker", ["bookings", "door", "lists"]);
@@ -1740,7 +1744,10 @@ export async function setBookingTableAction(
     .maybeSingle();
   if (!visible) return { ok: false, message: "Booking not found." };
   let moved: Array<{ id: string; name: string; pax: number }> = [];
-  if (table && mode !== "share") {
+  let sharedWith = "";
+  // Joel, 1 Jan 2027: MHT has a lot of shared tables, so the Door and lists save straight
+  // onto a table someone else has ("share") and just say who's on it too.
+  if (table) {
     // Same night, same island: someone already on this table? Don't double it up silently.
     let clash = createSupabaseServiceRoleClient()
       .from("show_bookings")
@@ -1765,6 +1772,10 @@ export async function setBookingTableAction(
         .eq("business_id", ctx.business.id)
         .in("id", moved.map((m) => m.id));
       if (moveErr) return { ok: false, message: moveErr.message };
+    } else if (others?.length && mode === "share") {
+      sharedWith = others
+        .map((o) => `${o.guest_name} (${Number(o.adults || 0) + Number(o.children || 0) + Number(o.infants || 0)})`)
+        .join(", ");
     } else if (others?.length) {
       const takenBy = others
         .map((o) => `${o.guest_name} (${Number(o.adults || 0) + Number(o.children || 0) + Number(o.infants || 0)})`)
@@ -1784,7 +1795,7 @@ export async function setBookingTableAction(
   if (error) return { ok: false, message: error.message };
   if (!data) return { ok: false, message: "Booking not found, or it is cancelled." };
   revalidateShowOps();
-  return { ok: true, table, ...(moved.length ? { moved } : {}) };
+  return { ok: true, table, ...(moved.length ? { moved } : {}), ...(sharedWith ? { sharedWith } : {}) };
 }
 
 /**

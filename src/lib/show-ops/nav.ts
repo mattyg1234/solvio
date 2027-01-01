@@ -85,7 +85,8 @@ export function showNewBookingFab(pathname: string): boolean {
   return !NEW_BOOKING_FAB_HIDDEN.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-export const SHOW_OPS_MOBILE_PRIMARY_KEYS = ["dashboard", "door", "bookings"] as const;
+// Joel, 1 Jan 2027: Outlook sits on the phone's bottom bar too, so it's one tap, not a scroll.
+export const SHOW_OPS_MOBILE_PRIMARY_KEYS = ["dashboard", "door", "bookings", "outlook"] as const;
 
 export function showOpsNavActive(
   pathname: string,
