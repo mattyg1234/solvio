@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { decideNoShowChargeAction, uploadNoShowProofAction } from "@/app/dashboard/show-ops/actions";
 import { SHOW_OPS_GHOST_BTN, SHOW_OPS_PRIMARY_BTN } from "@/components/show-ops/show-ops-page-header";
 import { SubmitOnce } from "@/components/show-ops/submit-once";
+import { shrinkPhoto } from "@/lib/show-ops/shrink-photo";
 import type { ShowOpsNoShowCharge } from "@/lib/show-ops/calc";
 
 const PROOF_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
@@ -145,29 +146,74 @@ export function TicketPhotoControl({
   );
 }
 
-/** A file input dressed as a button; submits its form as soon as a photo is chosen. */
+/**
+ * Two buttons that submit their form as soon as a photo is chosen. Joel, 1 Jan 2027:
+ * "Take photo" opens the phone camera straight away; "Gallery" picks one already taken.
+ * The photo is scaled down first so a full-size camera shot fits the upload limit.
+ */
 function PhotoPicker({ label, big }: { label: string; big: boolean }) {
   const { pending } = useFormStatus();
+  const [shrinking, setShrinking] = useState(false);
+  const busy = pending || shrinking;
   const size = big ? "min-h-[44px] px-4 py-2.5 text-sm" : "px-2.5 py-1 text-xs";
+  const btn = `inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 ${size} ${
+    busy ? "pointer-events-none opacity-60" : ""
+  }`;
+
+  async function picked(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    const form = input.form;
+    if (!file || !form) return;
+    setShrinking(true);
+    try {
+      const small = await shrinkPhoto(file);
+      if (small !== file) {
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(small);
+          input.files = dt.files;
+        } catch {
+          // Older browsers can't swap the file; the original goes up instead.
+        }
+      }
+    } finally {
+      setShrinking(false);
+    }
+    // Only the input that was used is sent.
+    for (const other of Array.from(form.querySelectorAll<HTMLInputElement>('input[type="file"][name="proof"]'))) {
+      other.disabled = other !== input;
+    }
+    form.requestSubmit();
+  }
+
   return (
-    <label
-      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 ${size} ${
-        pending ? "pointer-events-none opacity-60" : ""
-      }`}
-    >
-      <span aria-hidden>📷</span>
-      {pending ? "Uploading…" : label}
-      <input
-        name="proof"
-        type="file"
-        accept={PROOF_ACCEPT}
-        required
-        disabled={pending}
-        className="sr-only"
-        onChange={(e) => {
-          if (e.currentTarget.files?.length) e.currentTarget.form?.requestSubmit();
-        }}
-      />
-    </label>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <label className={btn}>
+        <span aria-hidden>📷</span>
+        {busy ? "Uploading…" : big ? `${label} · Take photo` : label}
+        <input
+          name="proof"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          disabled={busy}
+          className="sr-only"
+          onChange={(e) => void picked(e.currentTarget)}
+        />
+      </label>
+      {busy ? null : (
+        <label className={btn}>
+          <span aria-hidden>🖼️</span>
+          Gallery
+          <input
+            name="proof"
+            type="file"
+            accept={PROOF_ACCEPT}
+            className="sr-only"
+            onChange={(e) => void picked(e.currentTarget)}
+          />
+        </label>
+      )}
+    </span>
   );
 }

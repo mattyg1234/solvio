@@ -10,6 +10,7 @@ import {
   type TicketScanResult,
 } from "@/app/dashboard/show-ops/actions";
 import { DoorPayChooser, type DoorPayChoice } from "@/components/show-ops/door-pay-chooser";
+import { shrinkPhoto } from "@/lib/show-ops/shrink-photo";
 import { parseTicketTokenFromScan } from "@/lib/show-ops/ticket-token";
 import { cn } from "@/lib/utils";
 
@@ -498,43 +499,62 @@ function ScanTicketPhoto({ bookingId, attached }: { bookingId: string; attached:
   const [error, setError] = useState("");
   const [uploading, startUpload] = useTransition();
   const busy = uploading || state === "uploading";
+  const btn = (done: boolean) =>
+    cn(
+      "inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold ring-1",
+      done ? "text-emerald-800 ring-emerald-300" : "text-slate-800 ring-slate-300",
+      busy ? "pointer-events-none opacity-60" : "",
+    );
+
+  async function picked(input: HTMLInputElement) {
+    const original = input.files?.[0];
+    input.value = "";
+    if (!original) return;
+    setState("uploading");
+    setError("");
+    // A full-size camera shot is over the upload limit, so it's scaled down first.
+    const file = await shrinkPhoto(original);
+    const fd = new FormData();
+    fd.set("booking_id", bookingId);
+    fd.set("proof", file);
+    startUpload(async () => {
+      try {
+        await uploadNoShowProofAction(fd);
+        setState("done");
+      } catch (err) {
+        setState("error");
+        setError(err instanceof Error && err.message ? err.message : "Photo not saved. Try again.");
+      }
+    });
+  }
+
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <label
-        className={cn(
-          "inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold ring-1",
-          state === "done" ? "text-emerald-800 ring-emerald-300" : "text-slate-800 ring-slate-300",
-          busy ? "pointer-events-none opacity-60" : "",
-        )}
-      >
+      {/* Joel, 1 Jan 2027: open the camera straight from the pop-up, or pick from the gallery. */}
+      <label className={btn(state === "done")}>
         <span aria-hidden>📷</span>
-        {busy ? "Uploading…" : state === "done" ? "Ticket photo added ✓ · Replace" : "Add ticket photo"}
+        {busy ? "Uploading…" : state === "done" ? "Ticket photo added ✓ · Retake" : "Take ticket photo"}
         <input
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+          accept="image/*"
+          capture="environment"
           className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (!file) return;
-            const fd = new FormData();
-            fd.set("booking_id", bookingId);
-            fd.set("proof", file);
-            setState("uploading");
-            setError("");
-            startUpload(async () => {
-              try {
-                await uploadNoShowProofAction(fd);
-                setState("done");
-              } catch (err) {
-                setState("error");
-                setError(err instanceof Error && err.message ? err.message : "Photo not saved. Try again.");
-              }
-            });
-          }}
+          onChange={(e) => void picked(e.currentTarget)}
         />
       </label>
-      {state === "error" ? <p className="text-sm font-medium text-rose-700">{error}</p> : null}
+      {busy ? null : (
+        <label className={btn(false)}>
+          <span aria-hidden>🖼️</span>
+          Gallery
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+            className="sr-only"
+            onChange={(e) => void picked(e.currentTarget)}
+          />
+        </label>
+      )}
+      {state === "error" ? <p className="w-full text-sm font-medium text-rose-700">{error}</p> : null}
     </div>
   );
 }
