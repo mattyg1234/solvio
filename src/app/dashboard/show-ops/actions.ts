@@ -1622,7 +1622,9 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
   if (flag === "refund_cash") {
     // Rich/Joel, 20 Dec: give a refund due back in cash from the Door card too, not only the scan.
     const r = await giveDoorRefundOnScan(ctx, booking);
-    if (!r.ok) throw new Error(r.message);
+    // A second tap (or another phone that already gave it) finds nothing due: just
+    // refresh the list instead of sending the Door to an error page.
+    if (!r.ok && !/No refund is due|already given/.test(r.message)) throw new Error(r.message);
     revalidateShowOps();
     return;
   }
@@ -1631,7 +1633,10 @@ export async function markListFlagAction(formData: FormData): Promise<void> {
     const split = parseDoorSplit(formData);
     if ("error" in split) throw new Error(split.error);
     const taken = await takeDoorPayments(ctx, booking, split.parts);
-    if (!taken.ok) throw new Error(taken.message);
+    // 1 Jan 2027: a double tap on Split (or another phone that already took the money)
+    // found "Nothing left to pay" and sent the Door to an error page. Treat it like the
+    // cash/card buttons do when it's already paid: no payment, still check the guest in.
+    if (!taken.ok && !/Nothing left to pay/.test(taken.message)) throw new Error(taken.message);
     if (!booking.arrived_at && !booking.no_show) {
       await ctx.supabase
         .from("show_bookings")
