@@ -27,6 +27,7 @@ import {
   cleanText,
   firstName,
   formatPhone,
+  inboxBadgeTotal,
   INBOX_MAX_NOTE,
   inboxSeesAll,
   isUuid,
@@ -34,6 +35,7 @@ import {
   normalisePhone,
   phoneTail,
   previewOf,
+  readMarkFor,
   replyBlock,
   shouldApplyStatus,
   twilioErrorText,
@@ -203,11 +205,8 @@ export async function listInbox(viewer: InboxViewer): Promise<Omit<InboxSyncResp
       ? { id: r.pending_handoff_id, fromUserId: r.pending_handoff_from, note: r.pending_handoff_note ?? "" }
       : null,
   }));
-  // The nav badge counts what is mine to deal with: assigned to me, sent to me, or (whole-inbox people) nobody's yet.
-  const totalUnread = conversations.reduce((sum, c) => {
-    const mine = c.assignedTo === viewer.meId || c.pendingHandoff || (viewer.seesAll && !c.assignedTo);
-    return sum + (mine ? c.unread : 0) + (c.pendingHandoff ? 1 : 0);
-  }, 0);
+  // The nav badge counts what is mine to deal with in an open chat: assigned to me, sent to me, or (whole-inbox people) nobody's yet.
+  const totalUnread = inboxBadgeTotal(conversations, viewer.meId, viewer.seesAll);
   return { conversations, totalUnread };
 }
 
@@ -283,8 +282,7 @@ export async function messageMedia(viewer: InboxViewer, messageId: string): Prom
 
 export async function markInboxRead(viewer: InboxViewer, conversationId: string, upTo?: string | null): Promise<void> {
   const conv = await assertCanSee(viewer, conversationId);
-  const now = Date.now();
-  const at = upTo && !Number.isNaN(Date.parse(upTo)) ? Math.min(Date.parse(upTo), now + 5 * 60_000) : now;
+  const at = readMarkFor(upTo, Date.now());
   const stamp = new Date(at).toISOString();
   const db = admin();
   const { data: existing } = await db

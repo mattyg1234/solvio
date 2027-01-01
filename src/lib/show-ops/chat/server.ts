@@ -33,6 +33,7 @@ import type {
   ChatPerson,
 } from "@/lib/show-ops/chat/types";
 import { canSeeShowOpsPage } from "@/lib/show-ops/nav";
+import { readMarkFor } from "@/lib/show-ops/inbox/logic";
 
 export type ChatViewer = {
   ctx: ShowOpsContext;
@@ -273,8 +274,7 @@ export async function loadChatMessages(
  */
 export async function markChatRead(viewer: ChatViewer, channelId: string, upTo?: string | null): Promise<void> {
   const channel = await assertChannelAccess(viewer, channelId);
-  const now = Date.now();
-  const at = upTo && !Number.isNaN(Date.parse(upTo)) ? Math.min(Date.parse(upTo), now + 5 * 60_000) : now;
+  const at = readMarkFor(upTo, Date.now());
   const stamp = new Date(at).toISOString();
   const sb = viewer.ctx.supabase;
   if (channel.kind === "team") {

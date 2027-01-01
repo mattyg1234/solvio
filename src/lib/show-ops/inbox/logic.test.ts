@@ -5,6 +5,7 @@ import {
   canUseShowOpsInbox,
   firstName,
   formatPhone,
+  inboxBadgeTotal,
   inboxFilters,
   inboxSeesAll,
   mapTwilioStatus,
@@ -14,6 +15,7 @@ import {
   parseInboundTwilio,
   phoneTail,
   previewOf,
+  readMarkFor,
   replyBlock,
   shouldApplyStatus,
   twilioErrorText,
@@ -174,4 +176,34 @@ test("list tabs and search", () => {
   assert.equal(matchesInboxSearch(c, "612 345"), true);
   assert.equal(matchesInboxSearch(c, "bob"), false);
   assert.equal(matchesInboxSearch(c, ""), true);
+});
+
+test("readMarkFor covers a Postgres time with microseconds", () => {
+  const now = Date.parse("2027-01-01T14:00:00Z");
+  const msg = "2026-12-21T21:03:58.712903+00:00";
+  const mark = readMarkFor(msg, now);
+  // The stored mark must be after the message, or it stays unread for ever.
+  assert.ok(new Date(mark).toISOString() > "2026-12-21T21:03:58.712903Z");
+  assert.equal(readMarkFor(null, now), now);
+  assert.equal(readMarkFor("nonsense", now), now);
+  assert.equal(readMarkFor("2027-01-02T00:00:00Z", now), now + 5 * 60_000);
+});
+
+test("inboxBadgeTotal skips closed chats but keeps chats sent to me", () => {
+  const base = { assignedTo: null, pendingHandoff: null };
+  assert.equal(
+    inboxBadgeTotal(
+      [
+        { ...base, status: "open", unread: 2 },
+        { ...base, status: "closed", unread: 1 },
+        { ...base, status: "open", assignedTo: "other", unread: 4 },
+        { ...base, status: "closed", assignedTo: "me", unread: 3 },
+        { ...base, status: "open", assignedTo: "other", unread: 1, pendingHandoff: { id: "h" } },
+      ],
+      "me",
+      true,
+    ),
+    4,
+  );
+  assert.equal(inboxBadgeTotal([{ ...base, status: "open", unread: 2 }], "me", false), 0);
 });
