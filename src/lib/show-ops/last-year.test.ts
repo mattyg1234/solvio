@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { lastYearDate, lastYearIsland, lastYearPaxByNight, parseLastYearCsv, yearOnYearPct } from "@/lib/show-ops/last-year";
+import { lastYearDate, lastYearIsland, lastYearPaxByNight, parseLastYearCsv, paxByIsland, yearOnYearPct, yoyWindows } from "@/lib/show-ops/last-year";
 
 test("dates: ISO and UK day-first", () => {
   assert.equal(lastYearDate("2025-11-08"), "2025-11-08");
@@ -45,4 +45,37 @@ test("year on year percent", () => {
   assert.equal(yearOnYearPct(110, 100), 10);
   assert.equal(yearOnYearPct(90, 100), -10);
   assert.equal(yearOnYearPct(90, 0), null);
+});
+
+test("yoy windows: Monday–Sunday week, 364 days back, whole months", () => {
+  const w = yoyWindows("2027-01-01"); // a Friday
+  assert.deepEqual(w.week, { start: "2026-12-28", end: "2027-01-03" });
+  assert.deepEqual(w.weekLastYear, { start: "2025-12-29", end: "2026-01-04" });
+  assert.deepEqual(w.weekTwoYears, { start: "2024-12-30", end: "2025-01-05" });
+  assert.deepEqual(w.month, { start: "2027-01-01", end: "2027-01-31" });
+  assert.deepEqual(w.monthLastYear, { start: "2026-01-01", end: "2026-01-31" });
+  assert.deepEqual(w.monthTwoYears, { start: "2025-01-01", end: "2025-01-31" });
+  assert.deepEqual(yoyWindows("2028-02-10").monthLastYear, { start: "2027-02-01", end: "2027-02-28" });
+  assert.deepEqual(yoyWindows("2027-03-01").month, { start: "2027-03-01", end: "2027-03-31" });
+  assert.equal(new Date(`${w.weekLastYear.start}T12:00:00Z`).getUTCDay(), 1);
+});
+
+test("pax by island: tracker wins per night + island, Hub fills the rest, range inclusive", () => {
+  const got = paxByIsland(
+    [
+      { show_date: "2026-01-02", island: "Tenerife", pax: 5 },
+      { show_date: "2026-01-03", island: "Tenerife", pax: 7 },
+      { show_date: "2026-01-03", island: "Gran Canaria", pax: 4 },
+      { show_date: "2026-02-01", island: "Tenerife", pax: 99 },
+    ],
+    [
+      { show_date: "2026-01-02", island: "Tenerife", pax: 114 },
+      { show_date: "2026-01-04", island: "Lanzarote", pax: 86 },
+      { show_date: "2025-12-31", island: "Lanzarote", pax: 90 },
+    ],
+    { start: "2026-01-01", end: "2026-01-31" },
+  );
+  assert.equal(got.get("Tenerife"), 121);
+  assert.equal(got.get("Lanzarote"), 86);
+  assert.equal(got.get("Gran Canaria"), 4);
 });

@@ -20,7 +20,7 @@ import { isoDateInTimeZone } from "@/lib/show-ops/digest";
 import { REPORT_PERIOD_OPTIONS, reportPeriodHref, resolveReportRange } from "@/lib/show-ops/report-range";
 
 import { loadReportRows, previousYearDate, ReportLoadError } from "@/lib/show-ops/report-data";
-import { lastYearPaxByNight, yearOnYearPct, type LastYearImportRow } from "@/lib/show-ops/last-year";
+import { addDaysIso, lastYearPaxByNight, paxByIsland, yearOnYearPct, yoyWindows, type LastYearImportRow, type YoyRange } from "@/lib/show-ops/last-year";
 import { roleAtLeast } from "@/lib/show-ops/access";
 import { LastYearImportForm } from "@/components/show-ops/last-year-import-form";
 
@@ -65,6 +65,8 @@ export default async function ReportsPage({
     ly_error?: string;
     /** Partner sales table: name (default, A to Z), type, hotel, bookings, pax, revenue. Print keeps it. */
     partners_sort?: string;
+    /** Year on year by island (Joel, 31 Dec 2026): any day in the week/month to show. Defaults to today. */
+    yoy_date?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -96,6 +98,8 @@ export default async function ReportsPage({
   const salesDate = /^\d{4}-\d{2}-\d{2}$/.test(sp.sales_date || "") ? sp.sales_date! : todayLocal;
   const salesWindow = localDayUtcRange(salesDate, SHOW_OPS_OFFICE_TZ);
   const statsMonth = /^\d{4}-\d{2}$/.test(sp.stats_month || "") ? sp.stats_month! : todayLocal.slice(0, 7);
+  const yoyDate = /^\d{4}-\d{2}-\d{2}$/.test(sp.yoy_date || "") && !Number.isNaN(Date.parse(sp.yoy_date!)) ? sp.yoy_date! : todayLocal;
+  const yoy = yoyWindows(yoyDate);
   const requestedStatsIsland = sp.stats_island === undefined ? island : sp.stats_island === "all" ? "" : sp.stats_island;
   const statsIsland = availableIslands.includes(requestedStatsIsland) ? requestedStatsIsland : separateCurrencies ? island : "";
 
@@ -112,6 +116,7 @@ export default async function ReportsPage({
       stats_island: sp.stats_island,
       sales_date: sp.sales_date,
       partners_sort: sp.partners_sort,
+      yoy_date: sp.yoy_date,
       ...over,
     };
     return Object.entries(all).filter((e): e is [string, string] => Boolean(e[1]));
@@ -163,6 +168,25 @@ export default async function ReportsPage({
     // Table not created yet: fall back to Hub bookings only.
     if (error) return [];
     return (data ?? []).filter((r) => availableIslands.includes(r.island)).map((r) => ({ show_date: String(r.show_date), island: r.island, pax: Number(r.pax) || 0 }));
+  }
+  // Year on year by island (Joel, 31 Dec 2026): Hub bookings + imported tracker figures, every island.
+  type YoyHubRow = { show_date: string; island: string; adults: number; children: number; infants: number };
+  function yoyHubRows(a: YoyRange, b: YoyRange) {
+    const from = a.start < b.start ? a.start : b.start;
+    const to = a.end > b.end ? a.end : b.end;
+    return loadReportRows<YoyHubRow>("year on year bookings", (offset, limit) => ctx.supabase.from("show_bookings")
+      .select("show_date,island,adults,children,infants")
+      .eq("business_id", ctx.business.id).gte("show_date", from).lte("show_date", to)
+      .is("cancelled_at", null).order("id").range(offset, offset + limit - 1));
+  }
+  async function yoyImported(): Promise<LastYearImportRow[]> {
+    const { data, error } = await ctx.supabase.from("show_last_year_pax").select("show_date,island,pax")
+      .eq("business_id", ctx.business.id)
+      .gte("show_date", yoy.weekTwoYears.start < yoy.monthTwoYears.start ? yoy.weekTwoYears.start : yoy.monthTwoYears.start)
+      .lte("show_date", yoy.week.end > yoy.month.end ? yoy.week.end : yoy.month.end)
+      .order("show_date").limit(5000);
+    if (error) return [];
+    return (data ?? []).map((r) => ({ show_date: String(r.show_date), island: r.island, pax: Number(r.pax) || 0 }));
   }
   const lyFrom = previousYearDate(start);
   const lyTo = previousYearDate(end);
@@ -242,6 +266,10 @@ export default async function ReportsPage({
     comparisonRows(range.prevStart, range.prevEnd),
     lastYearHubRows(lyFrom, lyTo),
     lastYearImported(lyFrom, lyTo),
+    yoyHubRows(yoy.week, yoy.month),
+    yoyHubRows(yoy.weekLastYear, yoy.monthLastYear),
+    yoyHubRows(yoy.weekTwoYears, yoy.monthTwoYears),
+    yoyImported(),
   ]).then((data) => ({ data, error: null })).catch((error: unknown) => ({ data: null, error }));
   if (!reportLoad.data) {
     return <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
@@ -261,7 +289,20 @@ export default async function ReportsPage({
     { data: prevRows },
     { data: lastYearRows },
     lastYearImportedRows,
+    { data: yoyNowRows },
+    { data: yoyLyRows },
+    { data: yoyLlyRows },
+    yoyImportedRows,
   ] = reportLoad.data;
+  const yoyHub = [...yoyNowRows, ...yoyLyRows, ...yoyLlyRows].map((b) => ({ show_date: String(b.show_date), island: b.island, pax: paxTotal(b.adults, b.children, b.infants) }));
+  const yoyPeriods = {
+    week: paxByIsland(yoyHub, yoyImportedRows, yoy.week),
+    weekLy: paxByIsland(yoyHub, yoyImportedRows, yoy.weekLastYear),
+    weekLly: paxByIsland(yoyHub, yoyImportedRows, yoy.weekTwoYears),
+    month: paxByIsland(yoyHub, yoyImportedRows, yoy.month),
+    monthLy: paxByIsland(yoyHub, yoyImportedRows, yoy.monthLastYear),
+    monthLly: paxByIsland(yoyHub, yoyImportedRows, yoy.monthTwoYears),
+  };
   if (analyticsError) return <p role="alert">Yearly analytics could not be loaded. Please refresh and try again.</p>;
 
   const dailySales = summariseDailySales(salesDate, (salesRows ?? []) as DailySalesRow[], SHOW_OPS_OFFICE_TZ);
@@ -606,6 +647,15 @@ export default async function ReportsPage({
           tone={yoyPct == null ? "flat" : yoyPct >= 0 ? "up" : "down"}
         />
       </div>
+
+      <YearOnYearByIsland
+        islands={availableIslands}
+        windows={yoy}
+        periods={yoyPeriods}
+        prevHref={hrefWith({ yoy_date: addDaysIso(yoy.week.start, -7) }, "#year-on-year")}
+        nextHref={hrefWith({ yoy_date: addDaysIso(yoy.week.start, 7) }, "#year-on-year")}
+        todayHref={yoyDate === todayLocal ? null : hrefWith({ yoy_date: undefined }, "#year-on-year")}
+      />
 
       <div className="grid gap-3 sm:grid-cols-3">
         {[
@@ -1243,5 +1293,119 @@ function RankCard({ title, rows }: { title: string; rows: string[] }) {
         {!rows.length ? <li className="list-none text-slate-500">No data</li> : null}
       </ol>
     </div>
+  );
+}
+
+function yoyDayMonth(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+function YoyChange({ now, then }: { now: number; then: number }) {
+  const pct = yearOnYearPct(now, then || null);
+  if (pct == null) return <span className="text-slate-400">—</span>;
+  return (
+    <span className={`font-semibold ${pct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+      {pct > 0 ? "+" : ""}
+      {pct}% {pct >= 0 ? "↑" : "↓"}
+    </span>
+  );
+}
+
+/**
+ * Joel, 31 Dec 2026: pax per island, this week vs the same week last year and
+ * this month vs the same month last year. Show nights move between years, so
+ * the week compares Monday–Sunday with the Monday–Sunday 52 weeks earlier, and
+ * the month compares whole calendar months. The year before that is shown small.
+ * This year counts every booking for the week/month so far (future nights included).
+ */
+function YearOnYearByIsland({
+  islands,
+  windows,
+  periods,
+  prevHref,
+  nextHref,
+  todayHref,
+}: {
+  islands: string[];
+  windows: ReturnType<typeof yoyWindows>;
+  periods: Record<"week" | "weekLy" | "weekLly" | "month" | "monthLy" | "monthLly", Map<string, number>>;
+  prevHref: string;
+  nextHref: string;
+  todayHref: string | null;
+}) {
+  const yNow = windows.month.start.slice(0, 4);
+  const yLy = windows.monthLastYear.start.slice(0, 4);
+  const yLly = windows.monthTwoYears.start.slice(0, 4);
+  const monthName = monthLabel(windows.month.start.slice(0, 7)).split(" ")[0];
+  const rows = islands.map((name) => ({
+    name,
+    week: periods.week.get(name) ?? 0,
+    weekLy: periods.weekLy.get(name) ?? 0,
+    weekLly: periods.weekLly.get(name) ?? 0,
+    month: periods.month.get(name) ?? 0,
+    monthLy: periods.monthLy.get(name) ?? 0,
+    monthLly: periods.monthLly.get(name) ?? 0,
+  }));
+  const sum = (k: keyof (typeof rows)[number]) => rows.reduce((a, r) => a + (typeof r[k] === "number" ? (r[k] as number) : 0), 0);
+  const total = rows.length > 1
+    ? { name: "All islands", week: sum("week"), weekLy: sum("weekLy"), weekLly: sum("weekLly"), month: sum("month"), monthLy: sum("monthLy"), monthLly: sum("monthLly") }
+    : null;
+  const n = (v: number) => v.toLocaleString("en-GB");
+  const th = "px-3 py-2 text-right font-semibold";
+  return (
+    <section id="year-on-year" className="scroll-mt-24 rounded-2xl bg-white p-5 ring-1 ring-slate-200 break-inside-avoid">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Year on year by island (pax)</h2>
+          <p className="mt-0.5 text-xs text-slate-600">
+            Week {yoyDayMonth(windows.week.start)} – {yoyDayMonth(windows.week.end)} {yNow} vs {yoyDayMonth(windows.weekLastYear.start)} –{" "}
+            {yoyDayMonth(windows.weekLastYear.end)} {windows.weekLastYear.end.slice(0, 4)} (same weekdays, as show dates move each year). Month: all of {monthName}.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-sm print:hidden">
+          <Link href={prevHref} className="rounded-lg px-2 py-1 ring-1 ring-slate-200 hover:bg-slate-50">← Week before</Link>
+          {todayHref ? <Link href={todayHref} className="rounded-lg px-2 py-1 ring-1 ring-slate-200 hover:bg-slate-50">This week</Link> : null}
+          <Link href={nextHref} className="rounded-lg px-2 py-1 ring-1 ring-slate-200 hover:bg-slate-50">Week after →</Link>
+        </div>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm tabular-nums">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <th className="px-3 py-2 text-left font-semibold">Island</th>
+              <th className={th}>This week {yNow}</th>
+              <th className={th}>Same week {yLy}</th>
+              <th className={th}>Change</th>
+              <th className={`${th} border-l border-slate-200`}>{monthName} {yNow}</th>
+              <th className={th}>{monthName} {yLy}</th>
+              <th className={th}>Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...rows, ...(total ? [total] : [])].map((r) => (
+              <tr key={r.name} className={`border-b border-slate-100 ${r === total ? "bg-slate-50 font-semibold" : ""}`}>
+                <td className="px-3 py-2 font-semibold text-slate-900">{r.name}</td>
+                <td className="px-3 py-2 text-right text-base font-semibold text-slate-900">{n(r.week)}</td>
+                <td className="px-3 py-2 text-right">
+                  {n(r.weekLy)}
+                  <span className="block text-[11px] font-normal text-slate-500">{yLly}: {r.weekLly ? n(r.weekLly) : "—"}</span>
+                </td>
+                <td className="px-3 py-2 text-right"><YoyChange now={r.week} then={r.weekLy} /></td>
+                <td className="border-l border-slate-200 px-3 py-2 text-right text-base font-semibold text-slate-900">{n(r.month)}</td>
+                <td className="px-3 py-2 text-right">
+                  {n(r.monthLy)}
+                  <span className="block text-[11px] font-normal text-slate-500">{yLly}: {r.monthLly ? n(r.monthLly) : "—"}</span>
+                </td>
+                <td className="px-3 py-2 text-right"><YoyChange now={r.month} then={r.monthLy} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-[11px] text-slate-500">
+        {yNow} counts every live booking for these nights so far, including nights still to come. Past years use Joel&apos;s night
+        tracker where loaded, otherwise Hub bookings.
+      </p>
+    </section>
   );
 }
