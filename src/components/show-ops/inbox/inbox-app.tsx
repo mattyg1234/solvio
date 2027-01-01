@@ -43,6 +43,7 @@ function useIsDesktop(): boolean {
 }
 
 const FILTER_LABEL: Record<InboxFilter, string> = {
+  unread: "Unread",
   unassigned: "Unassigned",
   mine: "Mine",
   sent: "Sent to me",
@@ -220,13 +221,17 @@ export function ShowOpsInboxApp({
 
   const counts = useMemo(() => {
     const out = {} as Record<InboxFilter, number>;
-    for (const f of filters) out[f] = conversations.filter((c) => matchesInboxFilter(c, f, meId)).length;
+    for (const f of filters) out[f] = conversations.filter((c) => matchesInboxFilter(c, f, meId, seesAll)).length;
     return out;
-  }, [conversations, filters, meId]);
+  }, [conversations, filters, meId, seesAll]);
 
+  // Opening a chat marks it read, which would drop it out of Unread at once; keep the open one listed.
   const visible = useMemo(
-    () => conversations.filter((c) => matchesInboxFilter(c, filter, meId) && matchesInboxSearch(c, query)),
-    [conversations, filter, meId, query],
+    () =>
+      conversations.filter(
+        (c) => (matchesInboxFilter(c, filter, meId, seesAll) || (filter === "unread" && c.id === activeId)) && matchesInboxSearch(c, query),
+      ),
+    [conversations, filter, meId, seesAll, activeId, query],
   );
 
   const nameOf = (id: string | null) => (id ? (id === meId ? "You" : people.find((p) => p.id === id)?.name ?? "A teammate") : null);
@@ -275,7 +280,7 @@ export function ShowOpsInboxApp({
               >
                 {FILTER_LABEL[f]}
                 {f !== "closed" && counts[f] ? (
-                  <span className={cn("tabular-nums", f === "sent" ? "text-rose-600" : "text-slate-400")}>{counts[f]}</span>
+                  <span className={cn("tabular-nums", f === "sent" || f === "unread" ? "text-rose-600" : "text-slate-400")}>{counts[f]}</span>
                 ) : null}
               </button>
             ))}
@@ -320,7 +325,7 @@ export function ShowOpsInboxApp({
               <p className="px-2 py-4 text-sm text-rose-700">{loadError}</p>
             ) : !visible.length ? (
               <p className="px-2 py-6 text-center text-sm text-slate-500">
-                {query ? "Nothing matches that search." : filter === "sent" ? "Nobody has sent you a chat." : filter === "mine" ? "No open chats are yours right now." : "No chats here."}
+                {query ? "Nothing matches that search." : filter === "unread" ? "Nothing unread. You're all caught up." : filter === "sent" ? "Nobody has sent you a chat." : filter === "mine" ? "No open chats are yours right now." : "No chats here."}
               </p>
             ) : null}
             <ul className="flex flex-col gap-0.5">

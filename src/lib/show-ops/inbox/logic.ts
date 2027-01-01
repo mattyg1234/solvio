@@ -261,19 +261,36 @@ export function twilioErrorText(code: unknown, fallback?: string): string {
  * The list
  * ------------------------------------------------------------------ */
 
-export type InboxFilter = "mine" | "sent" | "unassigned" | "all" | "closed";
+export type InboxFilter = "unread" | "mine" | "sent" | "unassigned" | "all" | "closed";
 
-/** Which tabs someone gets: whole-inbox people also see Unassigned and All. */
+/** Which tabs someone gets: Unread first for everyone; whole-inbox people also see Unassigned and All. */
 export function inboxFilters(seesAll: boolean): InboxFilter[] {
-  return seesAll ? ["unassigned", "mine", "sent", "all", "closed"] : ["mine", "sent", "closed"];
+  return seesAll ? ["unread", "unassigned", "mine", "sent", "all", "closed"] : ["unread", "mine", "sent", "closed"];
 }
 
-export function matchesInboxFilter(
-  c: { status: string; assignedTo: string | null; pendingHandoff: unknown; lastInboundAt?: string | null },
-  filter: InboxFilter,
-  meId: string,
-): boolean {
+type ListConversation = {
+  status: string;
+  assignedTo: string | null;
+  pendingHandoff: unknown;
+  lastInboundAt?: string | null;
+  unread?: number;
+};
+
+/**
+ * Whether this chat is behind the nav badge: a teammate sent it to me, or it is open, has guest
+ * messages I haven't read, and is mine (or nobody's, for whole-inbox people). The Unread tab lists
+ * exactly these, so the badge never points at something you can't find.
+ */
+export function countsTowardBadge(c: ListConversation, meId: string, seesAll: boolean): boolean {
+  if (c.pendingHandoff) return true;
+  if (c.status !== "open" || !(c.unread && c.unread > 0)) return false;
+  return c.assignedTo === meId || (seesAll && !c.assignedTo);
+}
+
+export function matchesInboxFilter(c: ListConversation, filter: InboxFilter, meId: string, seesAll = false): boolean {
   switch (filter) {
+    case "unread":
+      return countsTowardBadge(c, meId, seesAll);
     case "mine":
       return c.status === "open" && c.assignedTo === meId;
     case "sent":
@@ -320,9 +337,7 @@ export function inboxBadgeTotal(
   seesAll: boolean,
 ): number {
   return conversations.reduce((sum, c) => {
-    if (c.pendingHandoff) return sum + c.unread + 1;
-    if (c.status !== "open") return sum;
-    const mine = c.assignedTo === meId || (seesAll && !c.assignedTo);
-    return sum + (mine ? c.unread : 0);
+    if (!countsTowardBadge(c, meId, seesAll)) return sum;
+    return sum + c.unread + (c.pendingHandoff ? 1 : 0);
   }, 0);
 }
