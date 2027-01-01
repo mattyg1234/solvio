@@ -131,3 +131,73 @@ export function yearOnYearPct(now: number, lastYear: number | null): number | nu
   if (lastYear == null || lastYear <= 0) return null;
   return Math.round(((now - lastYear) / lastYear) * 1000) / 10;
 }
+
+/* ------------------------------------------------------------------ */
+/* Joel 31 Dec 2026: this week / this month vs last year, per island. */
+/* ------------------------------------------------------------------ */
+
+export type YoyRange = { start: string; end: string };
+export type YoyWindows = {
+  week: YoyRange;
+  /** Same Monday–Sunday a year ago (364 days back), so weekdays line up even though show dates move. */
+  weekLastYear: YoyRange;
+  weekTwoYears: YoyRange;
+  month: YoyRange;
+  /** Same calendar month last year / the year before (whole month). */
+  monthLastYear: YoyRange;
+  monthTwoYears: YoyRange;
+};
+
+/** "2027-01-01" + n days. */
+export function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function monthRange(year: number, month: number): YoyRange {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, "0");
+  return { start: `${year}-${mm}-01`, end: `${year}-${mm}-${String(last).padStart(2, "0")}` };
+}
+
+/**
+ * The windows for the year-on-year panel around one day. Week = Monday to
+ * Sunday; last year's week is 52 weeks (364 days) back so a Monday compares
+ * with a Monday. Month = the whole calendar month.
+ */
+export function yoyWindows(day: string): YoyWindows {
+  const dow = new Date(`${day}T12:00:00Z`).getUTCDay(); // 0 = Sunday
+  const weekStart = addDaysIso(day, -((dow + 6) % 7));
+  const week = { start: weekStart, end: addDaysIso(weekStart, 6) };
+  const shift = (r: YoyRange, days: number) => ({ start: addDaysIso(r.start, days), end: addDaysIso(r.end, days) });
+  const [y, m] = day.split("-").map(Number);
+  return {
+    week,
+    weekLastYear: shift(week, -364),
+    weekTwoYears: shift(week, -728),
+    month: monthRange(y, m),
+    monthLastYear: monthRange(y - 1, m),
+    monthTwoYears: monthRange(y - 2, m),
+  };
+}
+
+/**
+ * Pax per island between two dates (inclusive). Imported tracker figures win
+ * for their night + island; Hub bookings count for every other night.
+ */
+export function paxByIsland(
+  hubRows: Array<{ show_date: string; island: string; pax: number }>,
+  imported: LastYearImportRow[],
+  range: YoyRange,
+): Map<string, number> {
+  const inRange = (d: string) => d >= range.start && d <= range.end;
+  const importedKeys = new Set(imported.filter((r) => inRange(r.show_date)).map((r) => `${r.show_date}|${r.island}`));
+  const out = new Map<string, number>();
+  for (const r of imported) if (inRange(r.show_date)) out.set(r.island, (out.get(r.island) ?? 0) + r.pax);
+  for (const r of hubRows) {
+    if (!inRange(r.show_date) || importedKeys.has(`${r.show_date}|${r.island}`)) continue;
+    out.set(r.island, (out.get(r.island) ?? 0) + r.pax);
+  }
+  return out;
+}
