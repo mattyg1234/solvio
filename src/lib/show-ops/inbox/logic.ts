@@ -296,3 +296,33 @@ export function matchesInboxSearch(c: { customerName: string; customerPhone: str
   if (digits.length >= 3 && c.customerPhone.replace(/\D/g, "").includes(digits)) return true;
   return c.customerName.toLowerCase().includes(query);
 }
+
+/**
+ * The read mark to store when someone has read up to `upTo` (a message's created_at).
+ * Postgres keeps microseconds but a JS Date only keeps milliseconds, so "…:58.712903"
+ * parses to "…:58.712" and the message would stay unread for ever. Round up to the next
+ * millisecond so the message it came from always counts as read. Never more than 5 minutes
+ * ahead of now, and `now` when there is no usable time.
+ */
+export function readMarkFor(upTo: string | null | undefined, now: number): number {
+  const parsed = upTo ? Date.parse(upTo) : Number.NaN;
+  if (Number.isNaN(parsed)) return now;
+  return Math.min(parsed + 1, now + 5 * 60_000);
+}
+
+/**
+ * The nav badge: unread guest messages that are this person's to deal with, plus chats sent to them.
+ * Closed chats don't count (they are not under Unassigned, Mine or All; a guest writing again reopens them).
+ */
+export function inboxBadgeTotal(
+  conversations: { status: string; assignedTo: string | null; unread: number; pendingHandoff: unknown }[],
+  meId: string,
+  seesAll: boolean,
+): number {
+  return conversations.reduce((sum, c) => {
+    if (c.pendingHandoff) return sum + c.unread + 1;
+    if (c.status !== "open") return sum;
+    const mine = c.assignedTo === meId || (seesAll && !c.assignedTo);
+    return sum + (mine ? c.unread : 0);
+  }, 0);
+}
