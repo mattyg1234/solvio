@@ -168,6 +168,11 @@ export default async function InvoicePrintPage({
                   Download PDF
                 </a>
               ) : null}
+              {delivery && delivery.evidence.photos.length ? (
+                <a href={`/dashboard/show-ops/invoices/${id}/photos-pdf?with=invoice`} className={SHOW_OPS_GHOST_BTN}>
+                  Invoice + ticket photos PDF
+                </a>
+              ) : null}
               {!inv.paid && !inv.voided && inv.status !== "draft" ? (
                 <form action={markInvoicePaidAction}>
                   <input type="hidden" name="invoice_id" value={inv.id} />
@@ -382,6 +387,12 @@ export default async function InvoicePrintPage({
           <section id="invoice-ticket-photos" className="mt-6 border-t border-slate-200 pt-4 print:break-inside-avoid">
             <h2 className="text-sm font-semibold">Ticket attachments for {inv.supplier_name}</h2>
             <p className="mt-1 text-sm text-slate-600">{delivery.evidence.photos.length} photo(s) attached · {delivery.evidence.missing.length} booking(s) without a photo.</p>
+            {delivery.evidence.photos.length ? (
+              <p className="mt-2 flex flex-wrap gap-3 text-sm print:hidden">
+                <a href={`/dashboard/show-ops/invoices/${id}/photos-pdf`} className="font-medium text-violet-700 underline">Download ticket photos as one PDF</a>
+                <a href={`/dashboard/show-ops/invoices/${id}/photos-pdf?with=invoice`} className="text-violet-700 underline">Invoice + ticket photos in one PDF</a>
+              </p>
+            ) : null}
             <div className="mt-3 flex flex-wrap gap-4">
               {delivery.evidence.photos.map((photo) => {
                 const url = proofByBooking.get(photo.bookingId);
