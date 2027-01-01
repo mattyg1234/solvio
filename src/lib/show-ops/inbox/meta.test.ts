@@ -105,3 +105,18 @@ test("a ticket link button is sent only when given, and body blanks skip non-num
   };
   assert.equal(plain.template.components.length, 1);
 });
+
+test("an IMAGE header carries the ticket QR picture, first, only when given", () => {
+  const p = metaMessagePayload("+34600000000", {
+    template: {
+      name: "t1",
+      language: "en",
+      variables: { "1": "Sarah", ticket: "abc", ticket_qr: "https://x.test/ticket/abc/qr" },
+      headerImage: "https://x.test/ticket/abc/qr",
+    },
+  }) as { template: { components: Array<{ type: string; parameters: Array<Record<string, unknown>> }> } };
+  assert.equal(p.template.components.length, 2);
+  assert.equal(p.template.components[0].type, "header");
+  assert.deepEqual(p.template.components[0].parameters[0], { type: "image", image: { link: "https://x.test/ticket/abc/qr" } });
+  assert.deepEqual(p.template.components[1].parameters.map((x) => x.text), ["Sarah"]);
+});

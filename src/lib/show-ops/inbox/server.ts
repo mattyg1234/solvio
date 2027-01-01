@@ -8,6 +8,7 @@
  * after the request's signature has been checked with the workspace's token.
  */
 
+import { getDeploymentSiteUrl } from "@/lib/deployment-site-url";
 import { randomUUID } from "node:crypto";
 
 import { requireShowOpsEnabled, type ShowOpsContext } from "@/lib/show-ops/access";
@@ -378,6 +379,17 @@ function metaUrlButton(conn: TwilioConnection, name: string, value: string | und
   return typeof i === "number" ? { index: i, text: value } : null;
 }
 
+/**
+ * The picture for a template's IMAGE header: the guest's ticket QR code, or the MHT logo when
+ * the message has no ticket (Meta refuses an image-header template sent without a picture).
+ */
+function metaHeaderImage(conn: TwilioConnection, name: string, variables: Record<string, string> | undefined): string | null {
+  if (!conn.meta.meta_header_images?.[name]) return null;
+  const qr = variables?.ticket_qr;
+  if (qr && /^https:\/\//.test(qr)) return qr;
+  return `${getDeploymentSiteUrl()}/mht-logo-512.png`;
+}
+
 async function deliver(
   conn: TwilioConnection,
   conversation: ConversationRow,
@@ -415,6 +427,8 @@ async function deliver(
                   variables: input.template?.variables,
                   // "View my ticket": only when the approved template has a URL button ending in {{1}}.
                   button: metaUrlButton(conn, ref.name, input.template?.variables?.ticket),
+                  // Ticket QR code as the message's picture: only when the approved template has an IMAGE header.
+                  headerImage: metaHeaderImage(conn, ref.name, input.template?.variables),
                 }
               : undefined,
         })

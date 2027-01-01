@@ -87,6 +87,8 @@ export type MetaTemplateBody = {
   body: string;
   /** Index of the template's URL button whose link ends in {{1}} (e.g. "View my ticket"), when it has one. */
   urlButton?: number;
+  /** True when the approved template has an IMAGE header (we fill it with the guest's ticket QR code). */
+  headerImage?: boolean;
 };
 
 export async function listApprovedTemplates(
@@ -114,6 +116,8 @@ export async function listApprovedTemplates(
         const parts = Array.isArray(t.components) ? (t.components as Array<{ type?: unknown; text?: unknown; buttons?: unknown }>) : [];
         const body = parts.find((c) => String(c.type ?? "").toUpperCase() === "BODY");
         bodies[name] = { language: lang, format: String(t.parameter_format ?? "POSITIONAL"), body: String(body?.text ?? "").slice(0, 2000) };
+        const header = parts.find((c) => String(c.type ?? "").toUpperCase() === "HEADER") as { format?: unknown } | undefined;
+        if (String(header?.format ?? "").toUpperCase() === "IMAGE") bodies[name].headerImage = true;
         const buttons = parts.find((c) => String(c.type ?? "").toUpperCase() === "BUTTONS")?.buttons;
         if (Array.isArray(buttons)) {
           const i = (buttons as Array<{ type?: unknown; url?: unknown }>).findIndex(
@@ -145,7 +149,10 @@ export function metaMessagePayload(
   to: string,
   input: {
     body?: string;
-    template?: { name: string; language: string; variables?: Record<string, string>; button?: { index: number; text: string } | null };
+    template?: { name: string; language: string; variables?: Record<string, string>; button?: { index: number; text: string } | null;
+      /** Public https link of the picture for an IMAGE header (the guest's ticket QR code). */
+      headerImage?: string | null;
+    };
   },
 ): Record<string, unknown> {
   const base = { messaging_product: "whatsapp", recipient_type: "individual", to: to.replace(/^\+/, "") };
@@ -155,6 +162,8 @@ export function metaMessagePayload(
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([, text]) => ({ type: "text", text }));
   const components: Array<Record<string, unknown>> = [];
+  const img = input.template.headerImage;
+  if (img) components.push({ type: "header", parameters: [{ type: "image", image: { link: img } }] });
   if (vars.length) components.push({ type: "body", parameters: vars });
   const btn = input.template.button;
   if (btn && btn.text) {
@@ -176,7 +185,10 @@ export async function sendMetaMessage(
   to: string,
   input: {
     body?: string;
-    template?: { name: string; language: string; variables?: Record<string, string>; button?: { index: number; text: string } | null };
+    template?: { name: string; language: string; variables?: Record<string, string>; button?: { index: number; text: string } | null;
+      /** Public https link of the picture for an IMAGE header (the guest's ticket QR code). */
+      headerImage?: string | null;
+    };
   },
 ): Promise<TwilioSendResult> {
   const r = await graph(creds, `${creds.phoneNumberId}/messages`, { method: "POST", body: metaMessagePayload(to, input) });

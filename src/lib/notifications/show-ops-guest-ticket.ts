@@ -227,7 +227,9 @@ export function guestTicketTemplate(
   const name = firstName(input.guestName);
   // The ticket token fills a "View my ticket" link button (…/ticket/{{1}}) when the template has one.
   const token = input.ticketUrl ? input.ticketUrl.replace(/\/$/, "").split("/").pop() ?? "" : "";
-  const withTicket = (v: Record<string, string>) => (token ? { ...v, ticket: token } : v);
+  // …and its QR code picture fills an IMAGE header when the template has one.
+  const qr = token && input.ticketUrl ? `${input.ticketUrl.replace(/\/$/, "")}/qr` : "";
+  const withTicket = (v: Record<string, string>) => (token ? { ...v, ticket: token, ...(qr ? { ticket_qr: qr } : {}) } : v);
   if (input.updated) {
     if (!transport) return null;
     return { kind: "pickup", variables: withTicket(templateVariables([name, island, time, point])) };
