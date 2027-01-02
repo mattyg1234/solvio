@@ -11,6 +11,7 @@ import {
   paymentStatusAfter,
   showOpsAmountDue,
   showOpsBookingPayView,
+  showOpsDoorDueAmount,
   showOpsArrivalMark,
   arrivalFlagPatch,
   applyNoShowBilling,
@@ -597,4 +598,20 @@ test("amended booking: guest paid more than the new total shows a minus balance 
   // Refund recorded (−49 in the ledger): back to 0 and paid.
   assert.equal(paymentStatusAfter(98, 147 - 49).balance, 0);
   assert.equal(showOpsAmountDue({ billingMode: "deposit", totalCost: 98, depositAmount: 30, paidSum: 147 }).kind, "none");
+});
+
+test("door shows nothing due on invoice bookings, but keeps deposit balances", () => {
+  const invoice = showOpsBookingPayView({
+    billingMode: "invoice", totalCost: 98, balanceRemaining: 98, nettTotal: 68.6, paymentStatus: "unpaid", cancelledAt: null,
+  });
+  assert.equal(invoice.outstandingAmount, 68.6);
+  assert.equal(showOpsDoorDueAmount("invoice", invoice), null);
+  const deposit = showOpsBookingPayView({
+    billingMode: "deposit", totalCost: 98, balanceRemaining: 68.6, nettTotal: null, paymentStatus: "partial", cancelledAt: null,
+  });
+  assert.equal(showOpsDoorDueAmount("deposit", deposit), 68.6);
+  const paid = showOpsBookingPayView({
+    billingMode: "deposit", totalCost: 98, balanceRemaining: 0, nettTotal: null, paymentStatus: "paid", cancelledAt: null,
+  });
+  assert.equal(showOpsDoorDueAmount("deposit", paid), null);
 });

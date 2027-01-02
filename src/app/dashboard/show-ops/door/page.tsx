@@ -20,6 +20,7 @@ import {
   formatShowOpsPax,
   showOpsArrivalMark,
   showOpsBookingPayView,
+  showOpsDoorDueAmount,
   showOpsDayName,
   showOpsDoorPayPhrase,
   round2,
@@ -331,7 +332,9 @@ function DoorCard({ row, money, currency }: { row: DoorRow; money: (n: number) =
     cancelledAt: row.cancelled_at,
   });
   const inAt = formatShowOpsDoorTime(row.arrived_at);
-  const due = pay.outstandingAmount != null && pay.outstandingAmount !== 0 ? money(pay.outstandingAmount) : null;
+  // Invoice bookings show nothing due at the door (Joel, 2 Jan 2027); the partner pays on the invoice.
+  const doorDue = showOpsDoorDueAmount(row.billing_mode, pay);
+  const due = doorDue != null ? money(doorDue) : null;
   const payPhrase = row.doorPaid || showOpsDoorPayPhrase(row.door_pay_method);
   // Invoice bookings are settled with the partner, never at the door.
   // Nothing owed (paid in full, partner deposit covers it, or a €0 booking): no pay buttons.

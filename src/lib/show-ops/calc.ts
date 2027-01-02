@@ -529,6 +529,18 @@ export function showOpsBookingPayView(input: {
   return { label: "Unpaid", paidAmount: 0, outstandingAmount: outstanding };
 }
 
+/**
+ * What the Door should show as owed. Joel, 2 Jan 2027: invoice bookings are billed to the
+ * partner, so the door team sees nothing due on them (the nett stays on invoices and reports).
+ */
+export function showOpsDoorDueAmount(
+  billingMode: string,
+  pay: { outstandingAmount: number | null },
+): number | null {
+  if (billingMode === "invoice") return null;
+  return pay.outstandingAmount != null && pay.outstandingAmount !== 0 ? pay.outstandingAmount : null;
+}
+
 /** Weekday name for a YYYY-MM-DD show date, UTC-pinned so it never shifts across timezones. */
 export function showOpsDayName(iso: string, style: "long" | "short" = "long"): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
