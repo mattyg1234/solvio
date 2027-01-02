@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
-import { buildNightListPdf, nightListCells, nightListColumns, pdfSafe, type NightListPdfRow } from "./night-list-pdf";
+import { buildNightListPdf, mealsTotalsLines, nightListCells, nightListColumns, pdfSafe, type NightListPdfRow } from "./night-list-pdf";
 
 const row = (n: number, extra: Partial<NightListPdfRow> = {}): NightListPdfRow => ({
   booking_ref: `MHT-${319600 + n}`,
@@ -71,4 +71,19 @@ test("door and meals sheets build too, including an empty list", async () => {
   }
   const empty = await buildNightListPdf({ view: "office", businessName: "MHT", date: "2026-09-18", island: null, showName: null, printedBy: "ruth", rows: [] });
   assert.equal((await PDFDocument.load(empty)).getPageCount(), 1);
+});
+
+test("the kitchen sheet ends with the whole night's pax as Adults / Child / Infants (Joel, 2 Jan 2027)", async () => {
+  assert.deepEqual(mealsTotalsLines({ adults: 180, children: 12, infants: 3 }), [
+    "TOTAL FOR NIGHT  All Pax = 195",
+    "Adults = 180",
+    "Child = 12",
+    "Infants = 3",
+  ]);
+  const rows = Array.from({ length: 45 }, (_, i) => row(i, { dietary: "veggie" }));
+  const bytes = await buildNightListPdf({
+    view: "meals", businessName: "MHT", date: "2027-01-02", island: "Lanzarote", showName: null, printedBy: "ruth", rows,
+    nightTotals: { adults: 180, children: 12, infants: 3 },
+  });
+  assert.ok((await PDFDocument.load(bytes)).getPageCount() >= 1);
 });

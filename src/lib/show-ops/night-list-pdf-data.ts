@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatShowOpsDoorTime, formatShowOpsMoney, showOpsBookingPayView } from "@/lib/show-ops/calc";
 import { showOpsCurrencyFor } from "@/lib/show-ops/config";
 import type { ShowOpsConfig } from "@/lib/show-ops/types";
-import { buildNightListPdf, type NightListPdfRow, type NightListPdfView } from "@/lib/show-ops/night-list-pdf";
+import { buildNightListPdf, type NightListPdfRow, type NightListPdfView, type NightPaxTotals } from "@/lib/show-ops/night-list-pdf";
 import { pickupKindFromBooking, privateTransferLine } from "@/lib/show-ops/private-pickup";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +40,39 @@ function dietText(required: boolean | null | undefined, notes: string | null | u
   if (!required) return null;
   const t = (notes ?? "").trim();
   return !t || /^(yes|y|si|sí|true)$/i.test(t) ? "Special meal (see comments)" : t;
+}
+
+/**
+ * Every live (not cancelled) booking's pax for one night, with the same island
+ * and show filters as the page. The kitchen cooks for the whole room, so the
+ * meals sheet ends with this rather than the special-meal bookings' own count.
+ */
+export async function loadNightPaxTotals(
+  client: SupabaseClient,
+  businessId: string,
+  req: { date: string; island: string | null; showName: string | null },
+): Promise<NightPaxTotals> {
+  const totals: NightPaxTotals = { adults: 0, children: 0, infants: 0 };
+  const page = 1000;
+  for (let offset = 0; offset < 50000; offset += page) {
+    let q = client
+      .from("show_bookings")
+      .select("id,adults,children,infants")
+      .eq("business_id", businessId)
+      .eq("show_date", req.date)
+      .is("cancelled_at", null);
+    if (req.island) q = q.eq("island", req.island);
+    if (req.showName) q = q.eq("show_name", req.showName);
+    const { data, error } = await q.order("id").range(offset, offset + page - 1);
+    if (error) throw new Error("Could not count tonight's pax. Please try again.");
+    for (const b of data ?? []) {
+      totals.adults += Number(b.adults) || 0;
+      totals.children += Number(b.children) || 0;
+      totals.infants += Number(b.infants) || 0;
+    }
+    if ((data ?? []).length < page) break;
+  }
+  return totals;
 }
 
 /**
@@ -128,5 +161,9 @@ export async function loadNightListPdf(
     showName: req.showName,
     printedBy: opts.printedBy,
     rows: pdfRows,
+    nightTotals:
+      req.view === "meals"
+        ? await loadNightPaxTotals(client, opts.businessId, { date: req.date, island: req.island, showName: req.showName })
+        : undefined,
   });
 }
