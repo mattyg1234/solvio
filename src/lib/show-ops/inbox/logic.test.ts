@@ -156,8 +156,8 @@ test("error text, previews, first names", () => {
 });
 
 test("list tabs and search", () => {
-  assert.deepEqual(inboxFilters(false), ["mine", "sent", "closed"]);
-  assert.deepEqual(inboxFilters(true), ["unassigned", "mine", "sent", "all", "closed"]);
+  assert.deepEqual(inboxFilters(false), ["unread", "mine", "sent", "closed"]);
+  assert.deepEqual(inboxFilters(true), ["unread", "unassigned", "mine", "sent", "all", "closed"]);
   const mine = { status: "open", assignedTo: "me", pendingHandoff: null };
   const nobody = { status: "open", assignedTo: null, pendingHandoff: null, lastInboundAt: "2026-10-14T10:00:00Z" };
   const ticketOnly = { status: "open", assignedTo: null, pendingHandoff: null, lastInboundAt: null };
@@ -206,4 +206,21 @@ test("inboxBadgeTotal skips closed chats but keeps chats sent to me", () => {
     4,
   );
   assert.equal(inboxBadgeTotal([{ ...base, status: "open", unread: 2 }], "me", false), 0);
+});
+
+test("Unread tab lists exactly the chats behind the badge", () => {
+  const convs = [
+    { id: "a", status: "open", assignedTo: null, pendingHandoff: null, unread: 2 },
+    { id: "b", status: "closed", assignedTo: null, pendingHandoff: null, unread: 1 },
+    { id: "c", status: "open", assignedTo: "other", pendingHandoff: null, unread: 4 },
+    { id: "d", status: "open", assignedTo: "me", pendingHandoff: null, unread: 0 },
+    { id: "e", status: "open", assignedTo: "me", pendingHandoff: null, unread: 1 },
+    { id: "f", status: "closed", assignedTo: "other", pendingHandoff: { id: "h" }, unread: 0 },
+  ];
+  const ids = (seesAll: boolean) => convs.filter((c) => matchesInboxFilter(c, "unread", "me", seesAll)).map((c) => c.id);
+  assert.deepEqual(ids(true), ["a", "e", "f"]);
+  assert.deepEqual(ids(false), ["e", "f"]);
+  // Badge and tab agree: 2 + 1 + (handoff 1) for whole-inbox people.
+  assert.equal(inboxBadgeTotal(convs, "me", true), 4);
+  assert.equal(inboxBadgeTotal(convs, "me", false), 2);
 });
