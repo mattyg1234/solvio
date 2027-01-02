@@ -264,6 +264,13 @@ export function isShowOpsOwnerOnlyKey(key: string): boolean {
 /** Nav items that follow another page's permission: Email bookings goes with Bookings. */
 const SHOW_OPS_NAV_FOLLOWS: Record<string, ShowOpsPageKey> = { "email-bookings": "bookings" };
 
+/**
+ * Nav items switched off for everyone for now. Email bookings is hidden (Joel, 2 Jan 2027) until
+ * MHT have a meeting about it; the page, senders and stored emails are kept. Take the key out to
+ * show it again.
+ */
+export const SHOW_OPS_HIDDEN_KEYS: readonly string[] = ["email-bookings"];
+
 export function canSeeShowOpsTeamTools(role: string): boolean {
   return role !== "seller";
 }
@@ -276,6 +283,7 @@ export function visibleShowOpsNav(
   const allowed = new Set<string>(showOpsAllowedPages(role, allowedPages));
   const team = canSeeShowOpsTeamTools(role);
   const visible = (key: string) =>
+    SHOW_OPS_HIDDEN_KEYS.includes(key) ? false :
     isShowOpsOwnerOnlyKey(key) ? role === "owner" :
     allowed.has(key) ||
     (team && (SHOW_OPS_TEAM_KEYS as readonly string[]).includes(key)) ||
