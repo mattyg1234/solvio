@@ -5,6 +5,7 @@ import { BookingFlags, FlagDots, FlagLegend } from "@/components/show-ops/bookin
 import { BusRunSheet } from "@/components/show-ops/bus-run-sheet";
 import { ListFlagButton } from "@/components/show-ops/list-flag-button";
 import { MealsSendForm } from "@/components/show-ops/meals-send-form";
+import { mealsTotalsLines, type NightPaxTotals } from "@/lib/show-ops/night-list-pdf";
 import { NightListPdfButton } from "@/components/show-ops/night-list-pdf-button";
 import {
   NightListChips,
@@ -290,6 +291,17 @@ export default async function DailyListsPage({
 
   const office = sortRows(filtered);
   const meals = sortRows(filtered.filter((b) => b.dietary_required));
+  // Kitchen list footer (Joel, 2 Jan 2027): the whole night's pax for the island / show picked, not just the meal bookings.
+  const nightPax = bookings
+    .filter((b) => !showFilter || b.show_name === showFilter)
+    .reduce(
+      (t, b) => ({
+        adults: t.adults + (Number(b.adults) || 0),
+        children: t.children + (Number(b.children) || 0),
+        infants: t.infants + (Number(b.infants) || 0),
+      }),
+      { adults: 0, children: 0, infants: 0 },
+    );
   const door = sortRows(
     filtered.filter((b) => !b.no_show || views.includes("door")),
   );
@@ -634,6 +646,7 @@ export default async function DailyListsPage({
           view="meals"
           title="Special meals"
           rows={meals}
+          nightTotals={nightPax}
           questions={ctx.config.booking_questions.filter(
             (q) => q.show_on_office_list,
           )}
@@ -914,7 +927,9 @@ function OfficeTable({
   money,
   sortKeys,
   sortHref,
+  nightTotals,
 }: {
+  nightTotals?: NightPaxTotals;
   date: string;
   island: string | null;
   showName: string | null;
@@ -1229,6 +1244,13 @@ function OfficeTable({
           </tbody>
         </table>
       </div>
+      {view === "meals" && nightTotals ? (
+        <div className="border-t px-4 py-3 text-base font-bold text-black">
+          {mealsTotalsLines(nightTotals).map((ln) => (
+            <p key={ln}>{ln}</p>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

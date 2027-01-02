@@ -41,7 +41,25 @@ export type NightListPdfInput = {
   printedBy: string;
   printedAt?: Date;
   rows: NightListPdfRow[];
+  /**
+   * Joel, 2 Jan 2027: the kitchen sheet ends with the whole night's pax (every
+   * live booking for the date / island / show, not only the special meals),
+   * split Adults / Child / Infants. Falls back to the printed rows when absent.
+   */
+  nightTotals?: NightPaxTotals;
 };
+
+export type NightPaxTotals = { adults: number; children: number; infants: number };
+
+/** The kitchen's bottom block: one heading line, then Adults / Child / Infants. */
+export function mealsTotalsLines(t: NightPaxTotals): string[] {
+  return [
+    `TOTAL FOR NIGHT  All Pax = ${t.adults + t.children + t.infants}`,
+    `Adults = ${t.adults}`,
+    `Child = ${t.children}`,
+    `Infants = ${t.infants}`,
+  ];
+}
 
 export const NIGHT_LIST_PDF_TITLES: Record<NightListPdfView, string> = {
   office: "Show Office List",
@@ -262,6 +280,22 @@ export async function buildNightListPdf(input: NightListPdfInput): Promise<Uint8
     y -= rowH;
     page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.4, color: RULE });
     pax = { ad: pax.ad + row.adults, ch: pax.ch + row.children, in: pax.in + row.infants };
+  }
+  if (input.view === "meals") {
+    // Kitchen sheet: the night's pax, not the meal bookings' own count (Joel, 2 Jan 2027).
+    const lines = mealsTotalsLines(input.nightTotals ?? { adults: pax.ad, children: pax.ch, infants: pax.in });
+    const blockH = 18 + lines.length * 15;
+    if (y - blockH < MARGIN + 6) {
+      page = doc.addPage([PAGE_W, PAGE_H]);
+      header(true);
+    }
+    y -= 18;
+    lines.forEach((ln, i) => {
+      text(ln, left + cellPad, y, i === 0 ? 12 : 11, bold);
+      y -= 15;
+    });
+    footer();
+    return doc.save();
   }
   // Totals line, like the count the office pencils at the bottom of the sheet.
   if (y - 18 < MARGIN + 6) {
