@@ -26,7 +26,16 @@ export const EMAIL_BOOKINGS_PATH = "/dashboard/show-ops/email-bookings";
  * (<host>/api/show-ops/mail/oauth/callback) must be listed in the Google OAuth client.
  */
 export function mailSiteOrigin(requestOrigin: string): string {
-  return requestOrigin.replace(/\/+$/, "");
+  const origin = requestOrigin.replace(/\/+$/, "");
+  // 2 Jan 2027: only mht.solviosystems.com's callback is listed in MHT's Google client, so a
+  // reconnect started on mhtshowshub.com got "This app's request is invalid". Send those
+  // through mht.solviosystems.com (staff sign in there if they aren't already).
+  try {
+    if (/(^|\.)mhtshowshub\.com$/i.test(new URL(origin).hostname)) return "https://mht.solviosystems.com";
+  } catch {
+    // Not a URL: leave it as it is.
+  }
+  return origin;
 }
 
 export function mailRedirectUri(requestOrigin: string): string {
