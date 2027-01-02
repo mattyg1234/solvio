@@ -105,7 +105,9 @@ test("nav is stripped to what the member can reach, and empty groups vanish", ()
 
 test("email bookings follows the bookings page; partner logins get no team tools", () => {
   const withBookings = visibleShowOpsNav("booker", ["bookings"]).flatMap((s) => s.items.map((i) => i.key));
-  assert.ok(withBookings.includes("email-bookings"));
+  // Email bookings is switched off for everyone for now (SHOW_OPS_HIDDEN_KEYS, 2 Jan 2027).
+  assert.ok(!withBookings.includes("email-bookings"));
+  assert.ok(!visibleShowOpsNav("owner", null).some((s) => s.items.some((i) => i.key === "email-bookings")));
   assert.deepEqual(visibleShowOpsNav("seller", null), []);
 });
 
