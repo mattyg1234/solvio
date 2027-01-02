@@ -33,6 +33,7 @@ import {
   paxTotal,
   showOpsArrivalMark,
   showOpsBookingPayView,
+  showOpsDoorDueAmount,
   showOpsDoorPayPhrase,
   surnameKey,
 } from "@/lib/show-ops/calc";
@@ -760,10 +761,14 @@ function ListCard({
         : arrival.status === "absent"
           ? "bg-slate-100 ring-slate-200 opacity-70"
           : "bg-white ring-slate-200";
-  const owed =
-    pay.outstandingAmount != null && pay.outstandingAmount !== 0
-      ? money(pay.outstandingAmount, b.island)
-      : pay.label;
+  // Door cards hide what an invoice booking owes (Joel, 2 Jan 2027); the office card keeps it.
+  const shownDue =
+    variant === "door"
+      ? showOpsDoorDueAmount(b.billing_mode, pay)
+      : pay.outstandingAmount != null && pay.outstandingAmount !== 0
+        ? pay.outstandingAmount
+        : null;
+  const owed = shownDue != null ? money(shownDue, b.island) : pay.label;
   return (
     <div className={`rounded-2xl p-3 ring-1 ${tone}`}>
       <div className="flex items-start justify-between gap-2">
@@ -817,11 +822,7 @@ function ListCard({
       <BookingFlags
         dietaryRequired={b.dietary_required}
         dietaryNotes={b.dietary_notes}
-        balanceDueLabel={
-          pay.outstandingAmount != null && pay.outstandingAmount !== 0
-            ? money(pay.outstandingAmount, b.island)
-            : null
-        }
+        balanceDueLabel={shownDue != null ? money(shownDue, b.island) : null}
         comments={b.office_comments}
       />
       {variant === "office" && questions.length ? (
@@ -1356,6 +1357,7 @@ function DoorTable({
                 paymentStatus: b.payment_status,
                 cancelledAt: b.cancelled_at,
               });
+              const doorDue = showOpsDoorDueAmount(b.billing_mode, pay);
               const arrival = showOpsArrivalMark({
                 adults: b.adults,
                 children: b.children,
@@ -1395,17 +1397,13 @@ function DoorTable({
                     <FlagDots
                       dietaryRequired={b.dietary_required}
                       dietaryNotes={b.dietary_notes}
-                      balanceDueLabel={
-                        pay.outstandingAmount != null && pay.outstandingAmount !== 0
-                          ? money(pay.outstandingAmount, b.island)
-                          : null
-                      }
+                      balanceDueLabel={doorDue != null ? money(doorDue, b.island) : null}
                       comments={b.office_comments}
                       dietInline
                     />
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-600">
-                    {pay.outstandingAmount != null && pay.outstandingAmount !== 0 ? "" : pay.label}
+                    {doorDue != null ? "" : pay.label}
                   </td>
                   <td className="px-3 py-2 print:hidden">
                     <div className="flex flex-col gap-1">
