@@ -44,7 +44,7 @@ import {
 } from "@/lib/show-ops/inbox/logic";
 import { metaErrorText, sendMetaMessage, type MetaStatusUpdate } from "@/lib/show-ops/inbox/meta";
 import { consentIntent } from "@/lib/show-ops/consent";
-import { fillTemplateWording, templateSpec, type TemplateKind } from "@/lib/show-ops/inbox/templates";
+import { fillTemplateWording, templateSpec, withTicketLinkInText, type TemplateKind } from "@/lib/show-ops/inbox/templates";
 import { sendTwilioMessage } from "@/lib/show-ops/inbox/twilio";
 import type {
   InboxBookingSummary,
@@ -1099,7 +1099,7 @@ export async function sendBusinessTextToGuest(
     const ref = chosen ? templateRef(conn, chosen.kind) : null;
     if (chosen && ref) {
       channel = "whatsapp";
-      template = { ref, variables: chosen.variables };
+      template = { ref, variables: withTicketLinkInText(conn, ref, chosen.variables) };
     } else if (last && Date.now() - Date.parse(last) < 24 * 3600_000) channel = "whatsapp";
   }
   if (!channel && !input.whatsappOnly) channel = conn.meta.sms_from ? "sms" : null;

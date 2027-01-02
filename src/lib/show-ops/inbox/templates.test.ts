@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { guestTicketTemplate, type GuestTicketInput } from "../../notifications/show-ops-guest-ticket";
-import { approvedMetaTemplate, TEMPLATE_SPECS, templateSpec, templateValue, templateVariables } from "./templates";
+import { approvedMetaTemplate, TEMPLATE_SPECS, templateSpec, templateValue, templateVariables, withTicketLinkInText } from "./templates";
 
 const base: GuestTicketInput = {
   merchantName: "Magic Hub Tenerife",
@@ -88,4 +88,17 @@ test("Meta templates match under Vince's names too", () => {
   assert.deepEqual(approvedMetaTemplate(templateSpec("booking"), approved), { name: "template_1__booking_without_transport", language: "en" });
   assert.deepEqual(approvedMetaTemplate(templateSpec("pickup"), approved), { name: "mht_transport_confirmation", language: "en_GB" });
   assert.equal(approvedMetaTemplate(templateSpec("booking_transport"), approved), null);
+});
+
+test("ticket link goes in the last blank until a QR template is approved", () => {
+  const vars = { "1": "Sarah", "2": "Hotel Bahia", ticket: "abc", ticket_qr: "https://x.test/ticket/abc/qr" };
+  const none = { meta: { meta_url_buttons: {}, meta_header_images: {} } };
+  assert.equal(withTicketLinkInText(none, { name: "t1", language: "en" }, vars)["2"], "Hotel Bahia · Your QR ticket: https://x.test/ticket/abc");
+  assert.equal(withTicketLinkInText(none, { name: "t1", language: "en" }, vars)["1"], "Sarah");
+  // QR-capable templates and Twilio are untouched.
+  assert.deepEqual(withTicketLinkInText({ meta: { meta_url_buttons: {}, meta_header_images: { t1: true } } }, { name: "t1", language: "en" }, vars), vars);
+  assert.deepEqual(withTicketLinkInText({ meta: { meta_url_buttons: { t1: 0 } } }, { name: "t1", language: "en" }, vars), vars);
+  assert.deepEqual(withTicketLinkInText(none, { sid: "HX1" }, vars), vars);
+  // No ticket → nothing added.
+  assert.deepEqual(withTicketLinkInText(none, { name: "t1", language: "en" }, { "1": "Sarah" }), { "1": "Sarah" });
 });

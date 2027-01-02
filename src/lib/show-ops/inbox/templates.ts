@@ -7,6 +7,8 @@
  * wording is MHT's own (Joel's handover, 27 Oct). Nothing here touches the database.
  */
 
+import type { TwilioIntegrationMeta } from "@/lib/show-ops/inbox/types";
+
 export type TemplateKind = "booking" | "booking_transport" | "pickup" | "reopen" | "feedback" | "marketing";
 
 export type TemplateSpec = {
@@ -272,3 +274,25 @@ export const TEMPLATE_PICKER: Record<TemplateKind, { title: string; description:
     needsBooking: false,
   },
 };
+
+/**
+ * Until Meta approves a booking template with the QR picture or a "View my ticket" button,
+ * the guest's ticket link goes at the end of the template's last blank, so a tap opens
+ * their QR code. Twilio templates and QR-capable Meta templates are left as they are.
+ */
+export function withTicketLinkInText(
+  conn: { meta: Pick<TwilioIntegrationMeta, "meta_header_images" | "meta_url_buttons"> },
+  ref: { sid: string } | { name: string; language: string },
+  vars: Record<string, string>,
+): Record<string, string> {
+  if (!("name" in ref)) return vars;
+  if (conn.meta.meta_header_images?.[ref.name] || typeof conn.meta.meta_url_buttons?.[ref.name] === "number") return vars;
+  const qr = vars.ticket_qr;
+  if (!qr || !/^https:\/\//.test(qr)) return vars;
+  const last = Object.keys(vars)
+    .filter((k) => /^\d+$/.test(k))
+    .sort((a, b) => Number(a) - Number(b))
+    .at(-1);
+  if (!last) return vars;
+  return { ...vars, [last]: `${vars[last]} · Your QR ticket: ${qr.replace(/\/qr$/, "")}` };
+}
