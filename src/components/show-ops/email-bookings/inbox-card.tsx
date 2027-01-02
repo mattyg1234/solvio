@@ -27,9 +27,19 @@ export type InboxSummary = {
 async function postJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { method: "POST" });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? "Something went wrong. Try again.");
+  if (!res.ok) throw new MailRequestError(data.error ?? "Something went wrong. Try again.", Boolean((data as { reconnect?: boolean }).reconnect));
   return data;
 }
+
+/** reconnect = Google/HubSpot says the saved sign-in no longer works, so it has to be connected again. */
+class MailRequestError extends Error {
+  constructor(message: string, readonly reconnect: boolean) {
+    super(message);
+  }
+}
+
+/** The mail check runs every 5 minutes; no successful check for this long means the sign-in has probably stopped working. */
+const STALE_SYNC_MS = 2 * 60 * 60 * 1000;
 
 type SyncAnswer = { added: number; stored: number; more: boolean; slowed?: boolean };
 const scanInbox = () => postJson<{ sellers: SellerFound[]; skipped: number }>("/api/show-ops/mail/scan");
@@ -285,6 +295,14 @@ function ConnectedCard({ inbox, canManage }: { inbox: InboxSummary; canManage: b
   const [recounting, setRecounting] = useState(false);
   const recountedAt = useRef(0);
   const tracked = inbox.sellers.filter((s) => s.track);
+  const [expired, setExpired] = useState(false);
+  // Worked out after load (it depends on the clock), so the server and browser render the same first.
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    const last = inbox.lastSyncAt ? Date.parse(inbox.lastSyncAt) : NaN;
+    setStale(Number.isFinite(last) && Date.now() - last > STALE_SYNC_MS);
+  }, [inbox.lastSyncAt]);
+  const broken = expired || stale;
 
   /** Refresh: bring in new booking emails, batch after batch, until the inbox is up to date. */
   async function refresh() {
@@ -297,6 +315,7 @@ function ConnectedCard({ inbox, canManage }: { inbox: InboxSummary; canManage: b
         const r = await syncInbox(round > 1);
         added += r.added;
         read += r.stored;
+        setExpired(false);
         if (!r.more) {
           setNotice(added > 0 ? `${plural(added)} to check. Up to date.` : "Up to date: no new booking emails.");
           break;
@@ -315,6 +334,7 @@ function ConnectedCard({ inbox, canManage }: { inbox: InboxSummary; canManage: b
       }
       router.refresh();
     } catch (e) {
+      if (e instanceof MailRequestError && e.reconnect) setExpired(true);
       const why = e instanceof Error ? e.message : "Couldn't check the inbox.";
       setNotice(added > 0 ? `${why} (${plural(added)} came in before that.)` : why);
       if (added > 0) router.refresh();
@@ -367,7 +387,20 @@ function ConnectedCard({ inbox, canManage }: { inbox: InboxSummary; canManage: b
             Bookings only · {inbox.skipped.toLocaleString("en-GB")} other emails skipped and not stored · last checked {relativeTime(inbox.lastSyncAt)}
           </p>
         </div>
-        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Connected</span>
+        {/* Joel, 2 Jan 2027: the Gmail sign-in expired on 28 Dec and the page still said Connected with
+            no way to connect again. Now an expired (or long-silent) inbox says so and offers Reconnect. */}
+        {broken ? (
+          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300">
+            {expired ? "Sign-in expired" : "Not checking"}
+          </span>
+        ) : (
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Connected</span>
+        )}
+        {broken && canManage && inbox.provider === "gmail" ? (
+          <a href="/api/show-ops/mail/oauth/start" className={SHOW_OPS_PRIMARY_BTN}>
+            <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden /> Reconnect Gmail
+          </a>
+        ) : null}
         <button type="button" className={SHOW_OPS_GHOST_BTN} onClick={() => void refresh()} disabled={syncing}>
           {syncing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden />} Refresh
         </button>
@@ -393,6 +426,16 @@ function ConnectedCard({ inbox, canManage }: { inbox: InboxSummary; canManage: b
           <span className="text-sm text-amber-800">No senders ticked yet{canManage ? ": open Senders and tick GetYourGuide and the website shop." : "."}</span>
         )}
       </div>
+      {broken && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
+          {expired ? "The inbox sign-in has expired or was removed, so no new booking emails are coming in." : `The inbox hasn't been checked since ${relativeTime(inbox.lastSyncAt)}, so the sign-in has probably stopped working.`}{" "}
+          {canManage
+            ? inbox.provider === "gmail"
+              ? `Press Reconnect Gmail and sign in as ${inbox.address}. The ticked senders stay.`
+              : "Open Senders, disconnect, and connect HubSpot again with a new key."
+            : "Ask someone with Reservation (ops) access or above to reconnect it."}
+        </p>
+      )}
       {notice && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200" role="status">
           {notice}
