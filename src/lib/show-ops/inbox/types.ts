@@ -129,5 +129,7 @@ export type TwilioIntegrationMeta = {
   meta_templates: Record<string, string>;
   /** Approved templates with a "{{1}}" link button: name → button index. */
   meta_url_buttons: Record<string, number>;
+  /** Approved templates with an IMAGE header (filled with the ticket QR code): name → true. */
+  meta_header_images?: Record<string, true>;
   hint: string;
 };

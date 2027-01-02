@@ -88,6 +88,7 @@ export function parseTwilioMeta(raw: unknown): TwilioIntegrationMeta {
     meta_token_hint: s("meta_token_hint"),
     meta_templates: parseTemplateLanguages(o.meta_templates),
     meta_url_buttons: parseUrlButtons(o.meta_template_bodies),
+    meta_header_images: parseHeaderImages(o.meta_template_bodies),
     hint: s("hint"),
   };
 }
@@ -99,6 +100,16 @@ export function parseUrlButtons(raw: unknown): Record<string, number> {
   for (const [name, v] of Object.entries(raw as Record<string, unknown>)) {
     const i = v && typeof v === "object" ? (v as { urlButton?: unknown }).urlButton : undefined;
     if (typeof i === "number" && Number.isInteger(i) && i >= 0 && i < 10) out[name] = i;
+  }
+  return out;
+}
+
+/** Names of templates whose approved version has an IMAGE header, from the last Re-check. */
+export function parseHeaderImages(raw: unknown): Record<string, true> {
+  const out: Record<string, true> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [name, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (v && typeof v === "object" && (v as { headerImage?: unknown }).headerImage === true) out[name] = true;
   }
   return out;
 }

@@ -52,6 +52,7 @@ test("a bus booking uses the with-transport template", () => {
     "5": "18:30",
     "6": "Hotel Bahia",
     ticket: "abc",
+    ticket_qr: "https://mht.solviosystems.com/ticket/abc/qr",
   });
 });
 
@@ -78,7 +79,7 @@ test("no ticket link means no ticket button value", () => {
 test("pick-up change uses the transport confirmation template", () => {
   const t = guestTicketTemplate({ ...base, updated: true })!;
   assert.equal(t.kind, "pickup");
-  assert.deepEqual(t.variables, { "1": "Sarah", "2": "Tenerife", "3": "18:30", "4": "Hotel Bahia", ticket: "abc" });
+  assert.deepEqual(t.variables, { "1": "Sarah", "2": "Tenerife", "3": "18:30", "4": "Hotel Bahia", ticket: "abc", ticket_qr: "https://mht.solviosystems.com/ticket/abc/qr" });
   assert.equal(guestTicketTemplate({ ...base, updated: true, transportRequired: false, pickupKind: "own_way" }), null);
 });
 
