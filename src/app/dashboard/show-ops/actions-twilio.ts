@@ -8,8 +8,10 @@ import { redirect } from "next/navigation";
 import { requireGlobalShowOpsAdmin } from "@/lib/show-ops/access";
 import { parseTwilioMeta } from "@/lib/show-ops/inbox/connection";
 import { normalisePhone } from "@/lib/show-ops/inbox/logic";
-import { TEMPLATE_SPECS } from "@/lib/show-ops/inbox/templates";
-import { checkMetaNumber, isMetaId, listApprovedTemplates, sendMetaMessage, subscribeMetaApp } from "@/lib/show-ops/inbox/meta";
+import { TEMPLATE_SPECS, templateSpec } from "@/lib/show-ops/inbox/templates";
+import QRCode from "qrcode";
+
+import { checkMetaNumber, isMetaId, listApprovedTemplates, sendMetaMessage, submitQrTicketTemplates, subscribeMetaApp, type QrTemplateDraft } from "@/lib/show-ops/inbox/meta";
 import { checkTwilioAccount, isAccountSid, isContentSid } from "@/lib/show-ops/inbox/twilio";
 import type { TwilioVenue } from "@/lib/show-ops/inbox/types";
 import { decryptSecret, encryptSecret, secretHint, secretsKeyConfigured } from "@/lib/show-ops/secrets";
@@ -307,6 +309,53 @@ export async function sendMetaTestAction(formData: FormData): Promise<void> {
   const sent = await sendMetaMessage(creds, to, { template });
   if (!sent.ok) fail(`Meta did not send the test: ${sent.message}`);
   redirect(`${BACK}?twilio=meta_test_sent#messaging`);
+}
+
+/** Where the "View my ticket" button in the QR templates points (the guest's ticket page). */
+const QR_TICKET_LINK_BASE = "https://www.mhtshowshub.com";
+
+/**
+ * Sends the two booking templates with the guest's ticket QR (image header + "View my
+ * ticket" button) to Meta for review, with the wording Meta already approved. Once Meta
+ * approves them, Re-check picks them up and booking WhatsApps carry the QR.
+ */
+export async function submitQrTemplatesAction(): Promise<void> {
+  const ctx = await requireGlobalShowOpsAdmin();
+  const existing = await loadRow(ctx);
+  const meta = parseTwilioMeta(existing);
+  if (typeof existing.meta_token_ct !== "string" || typeof existing.meta_app_secret_ct !== "string") fail("Save the Meta details first.");
+  let creds;
+  try {
+    creds = {
+      accessToken: decryptSecret(existing.meta_token_ct),
+      appSecret: decryptSecret(existing.meta_app_secret_ct),
+      phoneNumberId: meta.meta_phone_number_id,
+      wabaId: meta.meta_waba_id,
+    };
+  } catch {
+    fail("The saved Meta token cannot be read (the server key changed). Paste it again.");
+  }
+  const bodies = (existing.meta_template_bodies ?? {}) as Record<string, { body?: unknown; language?: unknown }>;
+  const drafts: QrTemplateDraft[] = (["booking", "booking_transport"] as const).map((kind) => {
+    const spec = templateSpec(kind);
+    const approved = (spec.aliases ?? []).map((a) => bodies[a]).find((b) => typeof b?.body === "string" && b.body);
+    return {
+      name: spec.name,
+      language: typeof approved?.language === "string" && approved.language ? approved.language : "en",
+      body: approved ? String(approved.body) : spec.wording,
+      samples: spec.blanks.map((b) => b.sample),
+    };
+  });
+  const sample = new Uint8Array(
+    await QRCode.toBuffer(`${QR_TICKET_LINK_BASE}/ticket/6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f`, { type: "png", width: 480, margin: 1 }),
+  );
+  const res = await submitQrTicketTemplates(creds, drafts, sample, QR_TICKET_LINK_BASE);
+  if (!res.ok) fail(res.message);
+  const failed = res.results.filter((r) => !r.ok);
+  if (failed.length) {
+    fail(res.results.map((r) => `${r.name}: ${r.ok ? `sent to Meta (${r.status})` : r.status}`).join(" · "));
+  }
+  redirect(`${BACK}?twilio=meta_qr_submitted#messaging`);
 }
 
 export async function disconnectMetaAction(): Promise<void> {

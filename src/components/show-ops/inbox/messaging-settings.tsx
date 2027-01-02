@@ -5,6 +5,7 @@ import {
   refreshMetaAction,
   sendMetaTestAction,
   saveMetaAction,
+  submitQrTemplatesAction,
   saveTwilioNumbersAction,
   testTwilioAction,
 } from "@/app/dashboard/show-ops/actions-twilio";
@@ -65,6 +66,10 @@ export function MessagingSettings({
         <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Meta answered: the details work and the approved templates were read.</p>
       ) : flash === "meta_test_sent" ? (
         <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Meta accepted the test WhatsApp. It should arrive in a few seconds.</p>
+      ) : flash === "meta_qr_submitted" ? (
+        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          Meta took both QR ticket templates for review. Once WhatsApp Manager shows them as Active, press Re-check approved templates and booking WhatsApps will carry the guest&apos;s QR code.
+        </p>
       ) : flash === "meta_removed" ? (
         <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">Meta removed. WhatsApp goes through Twilio again.</p>
       ) : flash === "disconnected" ? (
@@ -372,6 +377,11 @@ function MetaSettings({ meta }: { meta: TwilioIntegrationMeta & { meta_number_na
             <input type="hidden" name="whatsapp_provider" value={meta.whatsapp_provider} />
             <button type="submit" className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
               Re-check approved templates
+            </button>
+          </form>
+          <form action={submitQrTemplatesAction}>
+            <button type="submit" className="rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+              Send QR ticket templates to Meta
             </button>
           </form>
           <form action={sendMetaTestAction} className="flex flex-wrap gap-2">

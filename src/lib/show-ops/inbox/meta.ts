@@ -284,3 +284,91 @@ export function parseMetaWebhook(payload: unknown, phoneNumberId: string): { mes
   }
   return { messages, statuses };
 }
+
+/** What one QR booking template needs: its name, approved wording and a sample for each blank. */
+export type QrTemplateDraft = { name: string; language: string; body: string; samples: string[] };
+
+/** The Meta app behind the token (needed to upload the header's sample picture). */
+async function tokenAppId(creds: MetaCreds): Promise<string | null> {
+  const r = await graph(creds, "app?fields=id");
+  const id = String((r.body as { id?: unknown }).id ?? "");
+  return r.ok && isMetaId(id) ? id : null;
+}
+
+/** Uploads a sample picture through Meta's resumable upload, returning the header handle. */
+async function uploadSampleImage(creds: MetaCreds, appId: string, png: Uint8Array): Promise<{ ok: true; handle: string } | { ok: false; message: string }> {
+  const start = await fetch(
+    `${GRAPH}/${appId}/uploads?file_name=ticket-qr-sample.png&file_length=${png.byteLength}&file_type=image/png`,
+    { method: "POST", headers: { Authorization: `Bearer ${creds.accessToken}` }, cache: "no-store" },
+  ).catch(() => null);
+  const s = (await start?.json().catch(() => ({}))) as Record<string, unknown> | undefined;
+  const session = String(s?.id ?? "");
+  if (!start?.ok || !session.startsWith("upload:")) {
+    const e = graphError(s ?? {});
+    return { ok: false, message: `Meta refused the sample picture upload: ${(e.code === "190" ? metaErrorText(e.code) : e.message)}` };
+  }
+  const put = await fetch(`${GRAPH}/${session}`, {
+    method: "POST",
+    headers: { Authorization: `OAuth ${creds.accessToken}`, file_offset: "0" },
+    body: new Blob([new Uint8Array(png)], { type: "image/png" }),
+    cache: "no-store",
+  }).catch(() => null);
+  const p = (await put?.json().catch(() => ({}))) as Record<string, unknown> | undefined;
+  const handle = String(p?.h ?? "");
+  if (!put?.ok || !handle) {
+    const e = graphError(p ?? {});
+    return { ok: false, message: `Meta refused the sample picture: ${(e.code === "190" ? metaErrorText(e.code) : e.message)}` };
+  }
+  return { ok: true, handle };
+}
+
+/**
+ * Submits booking templates to Meta for review: the approved wording, with the guest's
+ * ticket QR code as an IMAGE header and a "View my ticket" link button. Each result says
+ * whether Meta took it (it then shows as pending in WhatsApp Manager) or why not.
+ */
+export async function submitQrTicketTemplates(
+  creds: MetaCreds,
+  drafts: QrTemplateDraft[],
+  samplePng: Uint8Array,
+  ticketLinkBase: string,
+): Promise<{ ok: true; results: Array<{ name: string; ok: boolean; status: string }> } | { ok: false; message: string }> {
+  if (!isMetaId(creds.wabaId)) return { ok: false, message: "The WhatsApp Business Account ID is missing." };
+  const appId = await tokenAppId(creds);
+  if (!appId) return { ok: false, message: "Could not read which Meta app the saved token belongs to." };
+  const up = await uploadSampleImage(creds, appId, samplePng);
+  if (!up.ok) return up;
+  const base = ticketLinkBase.replace(/\/$/, "");
+  const results: Array<{ name: string; ok: boolean; status: string }> = [];
+  for (const d of drafts) {
+    const r = await graph(creds, `${creds.wabaId}/message_templates`, {
+      method: "POST",
+      body: {
+        name: d.name,
+        language: d.language,
+        category: "UTILITY",
+        components: [
+          { type: "HEADER", format: "IMAGE", example: { header_handle: [up.handle] } },
+          { type: "BODY", text: d.body, ...(d.samples.length ? { example: { body_text: [d.samples] } } : {}) },
+          {
+            type: "BUTTONS",
+            buttons: [
+              {
+                type: "URL",
+                text: "View my ticket",
+                url: `${base}/ticket/{{1}}`,
+                example: [`${base}/ticket/6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f`],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    if (r.ok) results.push({ name: d.name, ok: true, status: String((r.body as { status?: unknown }).status ?? "PENDING") });
+    else {
+      const e = graphError(r.body);
+      results.push({ name: d.name, ok: false, status: (e.code === "190" ? metaErrorText(e.code) : e.message) });
+    }
+  }
+  return { ok: true, results };
+}
