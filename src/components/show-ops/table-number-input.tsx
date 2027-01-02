@@ -49,7 +49,11 @@ export function TableNumberInput({
     setSaved(table ?? "");
   }, [table]);
 
-  function save(mode: "check" | "move" | "share" = "check") {
+  // Joel, 1 Jan 2027: lots of MHT tables are shared, so a table someone already has is
+  // saved straight away ("share") and the box just says who else is on it.
+  const [sharedWith, setSharedWith] = useState<string | null>(null);
+
+  function save(mode: "check" | "move" | "share" = "share") {
     const next = value.trim();
     if (next === saved.trim()) return;
     if (clash && mode === "check") return; // waiting on the pop-up's choice
@@ -65,6 +69,7 @@ export function TableNumberInput({
           return;
         }
         setClash(null);
+        setSharedWith(res.sharedWith ?? null);
         if (res.moved?.length) setMoved(res.moved);
         setValue(res.table ?? "");
         setSaved(res.table ?? "");
@@ -152,6 +157,9 @@ export function TableNumberInput({
         </span>
       </span>
       {error ? <span className="mt-0.5 max-w-[10rem] text-[11px] text-rose-700">{error}</span> : null}
+      {sharedWith && value.trim() === saved.trim() ? (
+        <span className="mt-0.5 max-w-[16rem] text-[11px] font-medium text-slate-600">Shared with {sharedWith}</span>
+      ) : null}
       {clash ? (
         <span role="alert" className="mt-1 flex max-w-[16rem] flex-col gap-1 rounded-lg bg-rose-50 p-2 text-xs font-medium text-rose-900 ring-1 ring-rose-200">
           {clash} Take the table and give them a new one?

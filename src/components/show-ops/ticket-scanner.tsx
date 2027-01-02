@@ -3,8 +3,14 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { checkInShowOpsTicketAction, lookupShowOpsTicketAction, type TicketScanResult } from "@/app/dashboard/show-ops/actions";
+import {
+  checkInShowOpsTicketAction,
+  lookupShowOpsTicketAction,
+  uploadNoShowProofAction,
+  type TicketScanResult,
+} from "@/app/dashboard/show-ops/actions";
 import { DoorPayChooser, type DoorPayChoice } from "@/components/show-ops/door-pay-chooser";
+import { shrinkPhoto } from "@/lib/show-ops/shrink-photo";
 import { parseTicketTokenFromScan } from "@/lib/show-ops/ticket-token";
 import { cn } from "@/lib/utils";
 
@@ -279,6 +285,9 @@ export function TicketScanner({ variant = "compact", onCheckedIn }: Props) {
           {stage.ticket.comments ? (
             <p className="mt-2 whitespace-pre-line rounded-lg bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-950">{stage.ticket.comments}</p>
           ) : null}
+          {stage.ticket.bookingId ? (
+            <ScanTicketPhoto key={stage.raw} bookingId={stage.ticket.bookingId} attached={Boolean(stage.ticket.hasTicketPhoto)} />
+          ) : null}
           {stage.ticket.payDue ? (
             // Joel, 20 Dec: money owing is the first thing the door sees, so it's taken with the check-in.
             <div className="mt-3 rounded-xl bg-rose-600 px-4 py-3 text-white">
@@ -476,6 +485,76 @@ function TableBadge({ table, className }: { table?: string | null; className?: s
     <div className={cn("flex items-baseline gap-3 rounded-xl bg-slate-900 px-4 py-3 text-white", className)}>
       <span className="text-xs font-bold uppercase tracking-wide text-slate-300">Table</span>
       <span className="text-4xl font-black tabular-nums leading-none">{table}</span>
+    </div>
+  );
+}
+
+/**
+ * Joel, 1 Jan 2027: take the partner's ticket photo right on the scan pop-up, before
+ * Cash / Card / All in, instead of scrolling back to the booking on the list after.
+ * Same upload as the Door card's "Ticket photo" button; the pop-up stays open.
+ */
+function ScanTicketPhoto({ bookingId, attached }: { bookingId: string; attached: boolean }) {
+  const [state, setState] = useState<"idle" | "uploading" | "done" | "error">(attached ? "done" : "idle");
+  const [error, setError] = useState("");
+  const [uploading, startUpload] = useTransition();
+  const busy = uploading || state === "uploading";
+  const btn = (done: boolean) =>
+    cn(
+      "inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold ring-1",
+      done ? "text-emerald-800 ring-emerald-300" : "text-slate-800 ring-slate-300",
+      busy ? "pointer-events-none opacity-60" : "",
+    );
+
+  async function picked(input: HTMLInputElement) {
+    const original = input.files?.[0];
+    input.value = "";
+    if (!original) return;
+    setState("uploading");
+    setError("");
+    // A full-size camera shot is over the upload limit, so it's scaled down first.
+    const file = await shrinkPhoto(original);
+    const fd = new FormData();
+    fd.set("booking_id", bookingId);
+    fd.set("proof", file);
+    startUpload(async () => {
+      try {
+        await uploadNoShowProofAction(fd);
+        setState("done");
+      } catch (err) {
+        setState("error");
+        setError(err instanceof Error && err.message ? err.message : "Photo not saved. Try again.");
+      }
+    });
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* Joel, 1 Jan 2027: open the camera straight from the pop-up, or pick from the gallery. */}
+      <label className={btn(state === "done")}>
+        <span aria-hidden>📷</span>
+        {busy ? "Uploading…" : state === "done" ? "Ticket photo added ✓ · Retake" : "Take ticket photo"}
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          onChange={(e) => void picked(e.currentTarget)}
+        />
+      </label>
+      {busy ? null : (
+        <label className={btn(false)}>
+          <span aria-hidden>🖼️</span>
+          Gallery
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+            className="sr-only"
+            onChange={(e) => void picked(e.currentTarget)}
+          />
+        </label>
+      )}
+      {state === "error" ? <p className="w-full text-sm font-medium text-rose-700">{error}</p> : null}
     </div>
   );
 }
